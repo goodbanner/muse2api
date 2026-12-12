@@ -1960,7 +1960,123 @@ class MuseEngine:
         self.page.send("DOM.setFileInputFiles",
                        {"files": paths, "objectId": object_id}, timeout=60)
 
-    def _attach_images(self, image_data: list[str]) -> dict | None:
+    _REFERENCE_STATE_JS = "(function(){" + _COMPOSER_ROOTS_JS + r"""
+        var roots = __composerRoots();
+        if (!roots.length) return null;
+        var bubble = '[class*=chat-user-bubble], [class*="group/msg"], [class*=hatch-chat-groupable-bubble]';
+        var remove = /remove[ ]*attachment|移除附件|删除附件/i;
+        var buttons = function(root) {
+            return Array.from(root.querySelectorAll('button[aria-label]')).filter(function(b) {
+                return remove.test(b.getAttribute('aria-label') || '') && !b.closest(bubble);
+            });
+        };
+        var nodes = Array.from(new Set(roots.flatMap(buttons)));
+        // Bind a reference stem to its card/button, never to its changing list position.
+        var ids = window.__muse2apiReferenceIds || (window.__muse2apiReferenceIds = new WeakMap());
+        var labelsFor = function(card) {
+            var labels = [card.innerText || ''];
+            [card].concat(Array.from(card.querySelectorAll('[aria-label],[title],[alt]'))).forEach(function(el) {
+                labels.push(el.getAttribute('aria-label') || '', el.getAttribute('title') || '', el.getAttribute('alt') || '');
+            });
+            return labels.join(' ');
+        };
+        var reference = /(?:^|[^a-z0-9_])reference_([0-9]+)[.][a-z0-9]+(?:$|[^a-z0-9_])/i;
+        var state = nodes.map(function(button) {
+            var card = button.parentElement;
+            var matched = false;
+            for (var el = card, i = 0; el && i < 4; el = el.parentElement, i++) {
+                if (el.querySelector('textarea,[contenteditable="true"]') || buttons(el).length !== 1) break;
+                // The nearest owner with a filename is a card; a single-child list is not.
+                if (reference.test(labelsFor(el)) || ids.has(el)) {
+                    card = el;
+                    matched = true;
+                    break;
+                }
+            }
+            var text = labelsFor(card);
+            var match = text.match(reference);
+            var known = ids.get(button) || ids.get(card);
+            var ref = match ? Number(match[1]) : (known || null);
+            var conflict = !!(match && known && ref !== known);
+            if (ref && !conflict) {
+                ids.set(button, ref);
+                if (matched) ids.set(card, ref);
+            }
+            var busy = /processing attachment|uploading attachment|处理中|上传中/i.test(text)
+                || card.matches('[aria-busy="true"],progress,[role="progressbar"],[class*="animate-spin"]')
+                || !!card.querySelector('[aria-busy="true"],progress,[role="progressbar"],[class*="animate-spin"]');
+            var failed = /upload failed|failed to upload|attachment failed|上传失败|处理失败/i.test(text)
+                || !!card.querySelector('[role="alert"],[data-state="error"]');
+            return {ref: ref, busy: busy, failed: failed, conflict: conflict};
+        });
+        var failed = roots.some(function(root) {
+            return Array.from(root.querySelectorAll('[role="alert"]')).some(function(el) {
+                return !el.closest(bubble) && !!(el.textContent || '').trim();
+            });
+        });
+        return {cards: state, failed: failed};
+    })()"""
+
+    def _wait_reference_uploads(self, expected: list[int], deadline: float,
+                                preserved: list[int] | None = None,
+                                retry_path: str | None = None):
+        """Confirm identities and readiness; retry only a never-observed new card."""
+        wanted = set(expected)
+        seen = set(preserved or [])
+        until = min(deadline, time.monotonic() + 60.0)
+        retry_at = time.monotonic() + 8.0
+        retried = False
+        observed_new = False
+        stable_since = None
+        last = None
+        while time.monotonic() < until:
+            state = self.page.js(self._REFERENCE_STATE_JS)
+            if not isinstance(state, dict) or not isinstance(state.get("cards"), list):
+                raise MuseGenerationError("参考素材状态无法读取，已停止生成")
+            cards = state["cards"]
+            if type(state.get("failed")) is not bool or any(
+                    not isinstance(card, dict)
+                    or any(type(card.get(key)) is not bool for key in ("busy", "failed", "conflict"))
+                    or (card.get("ref") is not None and (type(card["ref"]) is not int or card["ref"] < 1))
+                    for card in cards):
+                raise MuseGenerationError("参考素材状态无法读取，已停止生成")
+            present = {card.get("ref") for card in cards if card.get("ref") is not None}
+            missing = seen - present
+            if missing:
+                raise MuseGenerationError(f"参考素材 {sorted(missing)} 在上传时丢失，已停止生成")
+            if state.get("failed") or any(card.get("failed") or card.get("conflict") for card in cards):
+                raise MuseGenerationError(f"第 {expected[-1]} 个参考素材上传被拒绝或身份冲突，已停止生成")
+            identified = [card["ref"] for card in cards if card["ref"] is not None]
+            if len(identified) != len(set(identified)) or present - wanted:
+                raise MuseGenerationError(f"第 {expected[-1]} 个参考素材身份重复或不匹配，已停止生成")
+            # Even an unnamed/processing card proves arrival. Re-sending it could
+            # create a duplicate while the upstream UI is still resolving its name.
+            observed_new = observed_new or any(
+                card["ref"] not in set(preserved or []) for card in cards)
+            seen.update(present & wanted)
+            ready = len(cards) == len(expected) and present == wanted and not any(card.get("busy") for card in cards)
+            signature = [(c.get("ref"), bool(c.get("busy"))) for c in cards]
+            if signature != last:
+                log.info("参考素材就绪检查 %s/%s: %s", len(present & wanted), len(expected), signature)
+                last = signature
+            if ready:
+                if stable_since is None:
+                    stable_since = time.monotonic()
+                # Require repeated ready observations, including after the last upload.
+                if time.monotonic() - stable_since >= 0.6:
+                    return
+            else:
+                stable_since = None
+            if (retry_path is not None and not retried and not observed_new
+                    and time.monotonic() >= retry_at):
+                retried = True
+                log.info("第 %s 个参考素材尚未出现，重传一次", expected[-1])
+                self._set_input_files([retry_path])
+            time.sleep(min(0.3, max(0.0, until - time.monotonic())))
+        raise MuseGenerationError(
+            f"第 {expected[-1]} 个参考素材就绪超时（状态 {last}），已停止生成")
+
+    def _attach_images(self, image_data: list[str], deadline: float | None = None) -> dict | None:
         """逐个附加参考素材（图片/视频/音频/文档），并确认全部进入输入框。
 
         返回 {"dir": 临时目录, "hashes": 素材 sha256 集合}；调用方在生成结束后
@@ -1989,6 +2105,9 @@ class MuseEngine:
         if not files:
             return None
 
+        # The upload budget must never extend the caller's generation deadline.
+        upload_deadline = time.monotonic() + max(30.0, 15.0 * len(files))
+        deadline = min(deadline, upload_deadline) if deadline is not None else upload_deadline
         self._clear_attachments()
         # Snap Chromium cannot read the host's /tmp; profile_dir is shared with it.
         os.makedirs(self.cfg.profile_dir, exist_ok=True)
@@ -1996,55 +2115,37 @@ class MuseEngine:
         hashes = set()
         file_paths = []
         try:
+            initial = self.page.js(self._REFERENCE_STATE_JS)
+            if (not isinstance(initial, dict) or initial.get("cards") != []
+                    or type(initial.get("failed")) is not bool or initial["failed"]):
+                raise MuseGenerationError("原有参考素材清理未确认，已停止生成")
             for index, data, mime in files:
+                if time.monotonic() >= deadline:
+                    raise MuseGenerationError("参考素材准备超时，已停止生成")
                 path = os.path.join(
                     upload_dir, f"reference_{index}{REFERENCE_MIME_EXT.get(mime, '.bin')}")
                 with open(path, "wb") as f:
                     f.write(data)
                 hashes.add(hashlib.sha256(data).hexdigest())
-                file_paths.append(path)
+                file_paths.append((index, path))
+            expected = []
+            for index, path in file_paths:
+                if time.monotonic() >= deadline:
+                    raise MuseGenerationError(f"第 {index} 个参考素材准备超时，已停止生成")
+                self._set_input_files([path])
+                preserved = expected.copy()
+                expected.append(index)
+                self._wait_reference_uploads(expected, deadline, preserved, retry_path=path)
+                if len(expected) < len(file_paths):
+                    time.sleep(min(0.25, max(0.0, deadline - time.monotonic())))
+            self._wait_reference_uploads(expected, deadline, expected)
+            return {"dir": upload_dir, "hashes": hashes}
+        except MuseGenerationError:
+            shutil.rmtree(upload_dir, ignore_errors=True)
+            raise
         except Exception as e:
             shutil.rmtree(upload_dir, ignore_errors=True)
             raise MuseGenerationError("附加参考素材失败，已停止生成") from e
-
-        try:
-            # A remove button proves attachment presence, not upstream processing success.
-            # Wait for each file to mount before feeding the next one so rapid consecutive
-            # DOM.setFileInputFiles calls do not overwrite React's in-flight upload state.
-            deadline = time.monotonic() + max(30.0, 15.0 * len(file_paths))
-            attached_count = 0
-            for expected, path in enumerate(file_paths, 1):
-                try:
-                    self._set_input_files([path])
-                except MuseGenerationError:
-                    raise
-                except Exception as e:
-                    raise MuseGenerationError("附加参考素材失败，已停止生成") from e
-                retry_at = time.monotonic() + 8.0
-                retried = False
-                while time.monotonic() < deadline:
-                    attached_count = int(self.page.js(self._ATTACHED_COUNT_JS) or 0)
-                    if attached_count >= expected:
-                        break
-                    if not retried and time.monotonic() >= retry_at:
-                        retried = True
-                        try:
-                            self._set_input_files([path])
-                        except MuseGenerationError:
-                            raise
-                        except Exception as e:
-                            raise MuseGenerationError("附加参考素材失败，已停止生成") from e
-                    time.sleep(0.3)
-                else:
-                    raise MuseGenerationError(
-                        f"参考素材上传未确认（{attached_count}/{len(file_paths)}），已停止生成")
-                if expected < len(file_paths):
-                    time.sleep(0.25)
-            time.sleep(0.5)
-            return {"dir": upload_dir, "hashes": hashes}
-        except Exception:
-            shutil.rmtree(upload_dir, ignore_errors=True)
-            raise
 
     def _attach_image(self, image_data: str):
         """Backward-compatible single-reference wrapper."""
@@ -2060,7 +2161,7 @@ class MuseEngine:
         self.reset_thread(for_chat=False)
         self._scroll_bottom()
         refs = list(reference_images or ([] if not reference_image else [reference_image]))
-        upload = self._attach_images(refs) if refs else None
+        upload = self._attach_images(refs, deadline=deadline) if refs else None
         if not refs:
             self._clear_attachments()
         try:

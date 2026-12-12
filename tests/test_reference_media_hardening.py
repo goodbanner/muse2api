@@ -74,12 +74,16 @@ with tempfile.TemporaryDirectory() as home:
     with patch("engine.time.sleep", lambda value: None):
         try:
             engine._attach_images([data_url("image/png", b"fixture")])
-        except RuntimeError as exc:
-            assert "synthetic" in str(exc)
+        except MuseGenerationError as exc:
+            assert isinstance(exc.__cause__, RuntimeError) and "synthetic" in str(exc.__cause__)
         else:
             raise AssertionError("expected a CDP exception")
     assert set(Path(home).iterdir()) == before
-    engine.page = SimpleNamespace(js=lambda script: 1)
+    single_mounted = [False]
+    engine._set_input_files = lambda paths: single_mounted.__setitem__(0, True)
+    def identity_state(refs):
+        return {"cards": [{"ref": n, "busy": False, "failed": False, "conflict": False} for n in refs], "failed": False}
+    engine.page = SimpleNamespace(js=lambda script: identity_state([1] if single_mounted[0] else []))
     with patch("engine.time.sleep", lambda value: None):
         upload = engine._attach_images([data_url("image/png", b"fixture")])
     assert Path(upload["dir"]).parent == Path(home)
@@ -108,7 +112,7 @@ with tempfile.TemporaryDirectory() as home:
     def fake_sleep(sec):
         clock[0] += sec
     engine._set_input_files = seq_set_files
-    engine.page = SimpleNamespace(js=lambda script: mounted[0])
+    engine.page = SimpleNamespace(js=lambda script: identity_state(range(1, mounted[0] + 1)))
     with patch("engine.time.monotonic", fake_monotonic), patch("engine.time.sleep", fake_sleep):
         upload2 = engine._attach_images([
             data_url("image/png", b"img-one"),

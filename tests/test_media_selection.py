@@ -54,8 +54,10 @@ with tempfile.TemporaryDirectory(prefix='muse-media-test-', dir=Path.home(), ign
   page.js('''document.body.innerHTML=`<button aria-label="Remove attachment" id="outside"></button><form><div data-testid="hatch-composer-placeholder-overlay"></div><input type="file"></form>`;
     document.querySelector('input').addEventListener('change',function(e){
       for (var i=0;i<e.target.files.length;i++) {
-        var b=document.createElement('button');b.setAttribute('aria-label','Remove attachment');
-        e.target.closest('form').appendChild(b);
+         var card=document.createElement('div');card.appendChild(document.createTextNode(e.target.files[i].name));
+         var b=document.createElement('button');b.setAttribute('aria-label','Remove attachment');
+         b.onclick=function(){this.parentElement.remove();};card.appendChild(b);
+         e.target.closest('form').appendChild(card);
       }
     });''')
   engine._normalize_image=lambda value:('eA==','image/png')

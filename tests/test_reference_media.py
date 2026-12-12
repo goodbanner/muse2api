@@ -92,22 +92,26 @@ with tempfile.TemporaryDirectory() as home:
     assert kinds == ["image", "video", "audio"]
     prompt = app.build_video_prompt(req, kinds)
     assert "1 张图片、1 段视频、1 段音频" in prompt and "第一张" not in prompt
-    assert "附件对照：[图1] / @Image1 是第 1 个附件（图片），[视频1] / @Video1 是第 2 个附件（视频），[音频1] / @Audio1 是第 3 个附件（音频）" in prompt
+    for token in ("[图1] / @图片1 / @Image1 是第 1 个附件", "[视频1] / @视频1 / @Video1 是第 2 个附件", "[音频1] / @音频1 / @Audio1 是第 3 个附件"):
+        assert token in prompt
     tokens = app.build_video_prompt(app.VideoRequest(prompt="[图2] 走进 [图1]", images=["a", "b"]), ["image", "image"])
-    assert "[图2] / @Image2 是第 2 个附件（图片）" in tokens and "未说明时以第一张" in tokens
+    assert "[图2] / @图片2 / @Image2 是第 2 个附件（图片）" in tokens and "第一张作为主要起始画面" not in tokens
     plain = app.build_video_prompt(app.VideoRequest(prompt="x", images=["a", "b"]), ["image", "image"])
-    assert "附件对照" not in plain and "以第一张作为主要起始画面" in plain
+    assert "附件对照" in plain and "以第一张作为主要起始画面" not in plain
+    aliases = app.build_video_prompt(app.VideoRequest(prompt="@图片2 和 @图1 仅作人物参考", images=["a", "b"], duration=16))
+    assert "各图片的用途严格以下面的用户描述为准" in aliases
+    assert "视频总时长必须精确为 16 秒" in aliases
     two_videos = app.build_video_prompt(app.VideoRequest(prompt="x", videos=["a", "b"]), ["video", "video"])
-    assert "[视频2] / @Video2 是第 2 个附件（视频）" in two_videos
+    assert "[视频2] / @视频2 / @Video2 是第 2 个附件（视频）" in two_videos
     assert "图生视频" not in app.build_video_prompt(app.VideoRequest(prompt="x", videos=["v"], size="16:9"), ["video"])
     assert "图生视频" in app.build_video_prompt(app.VideoRequest(prompt="x", image="i", size="16:9"))
     video_only = app.build_video_prompt(app.VideoRequest(prompt="x", videos=["v"]), ["video"])
     assert "1 段视频" in video_only and "第一张图片" not in video_only
     image_prompt = app.build_image_prompt(app.ImageRequest(prompt="x", videos=["v"]), ["video"])
     assert "1 段视频" in image_prompt and "纯净画面" not in image_prompt
-    assert "[视频1] / @Video1 是第 1 个附件（视频）" in image_prompt
+    assert "[视频1] / @视频1 / @Video1 是第 1 个附件（视频）" in image_prompt
     image_tokens = app.build_image_prompt(app.ImageRequest(prompt="[图1] 穿上 [图2] 的衣服", images=["a", "b"]), ["image", "image"])
-    assert "附件对照：[图1] / @Image1 是第 1 个附件（图片），[图2] / @Image2 是第 2 个附件（图片）" in image_tokens
+    assert "附件对照：[图1] / @图片1 / @Image1 是第 1 个附件（图片），[图2] / @图片2 / @Image2 是第 2 个附件（图片）" in image_tokens
     legacy = app.build_video_prompt(app.VideoRequest(prompt="x", image="i"))
     assert "第一帧参考图" in legacy
     print("PASS: ordered media fields, count limit and media-aware prompts")

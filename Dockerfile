@@ -1,8 +1,11 @@
-FROM python:3.11-slim-bookworm
+# Verified 2026-12-12: the running ARM64 image has the same four base diff_ids.
+# requirements.lock below targets Linux ARM64 / CPython 3.11 wheels.
+FROM python:3.11-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1
 
 # 基础环境与 Chromium 安装
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
+    MUSE2API_MANAGED_DEPLOYMENT=1 \
     MUSE2API_HOME=/app \
     MUSE2API_HOST=0.0.0.0 \
     MUSE2API_PORT=18610 \
@@ -29,8 +32,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # 安装 Python 依赖
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt requirements.lock ./
+RUN pip install --no-cache-dir --only-binary=:all: --require-hashes -r requirements.lock
 
 # 复制代码与必要目录
 COPY admin.html app.py cdp.py config.py engine.py store.py proxy.py generation_timing.py thumbnails.py version.json ./

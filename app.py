@@ -821,12 +821,17 @@ def _describe_kinds(kinds: list[str]) -> str:
                     for k in ("image", "video", "audio", "document") if counts[k])
 
 
-# 工作台提示词用 [图N] / [视频N] / [音频N] 指代素材，按同类顺序编号（与上传顺序一致）。
-# muse 不认识这些标记，所以把「标记 -> 第几个附件」写进提示词。
+# 工作台提示词用 [图N] / [视频N] / [音频N] 指代素材；用户在画布里也常写
+# @图片N / @图N / @ImageN。官方 Muse Video 2 / Image 2 写法：@Image1 / @Video1 / @Audio1。
+# 全部写法都按同类顺序编号（与上传顺序一致）。muse 不认识这些标记，
+# 所以把「标记 -> 第几个附件」写进提示词，并把所有写法都列进对照表。
 _KIND_TOKENS = {"image": "图", "video": "视频", "audio": "音频", "document": "文档"}
-# Muse Video 2 / Image 2 官方写法：@Image1 / @Video1 / @Audio1（按类型、按上传顺序编号）
+_KIND_AT_TOKENS = {"image": "图片", "video": "视频", "audio": "音频", "document": "文档"}
+# 官方 @Image1/@Video1/@Audio1（v1.6.17）+ 本地中文别名 @图片1/@图1 等，均按类型编号。
 _KIND_TAGS = {"image": "Image", "video": "Video", "audio": "Audio"}
-_REFERENCE_TOKEN = re.compile(r"\[(?:图|视频|音频|文档)\d+\]|@(?:Image|Video|Audio)\d+", re.I)
+_REFERENCE_TOKEN = re.compile(
+    r"\[(?:图|视频|音频|文档)\d+\]|@(?:Image|Video|Audio|图片|视频|音频|文档|图)\d+", re.I
+)
 
 
 def _reference_legend(kinds: list[str]) -> str:
@@ -834,9 +839,12 @@ def _reference_legend(kinds: list[str]) -> str:
     parts = []
     for index, kind in enumerate(kinds, 1):
         seen[kind] += 1
+        n = seen[kind]
         tag = _KIND_TAGS.get(kind)
-        label = f"[{_KIND_TOKENS[kind]}{seen[kind]}]" + (f" / @{tag}{seen[kind]}" if tag else "")
-        parts.append(f"{label} 是第 {index} 个附件（{_KIND_LABELS[kind][1]}）")
+        aliases = [f"[{_KIND_TOKENS[kind]}{n}]", f"@{_KIND_AT_TOKENS[kind]}{n}"]
+        if tag:
+            aliases.append(f"@{tag}{n}")
+        parts.append(f"{' / '.join(aliases)} 是第 {index} 个附件（{_KIND_LABELS[kind][1]}）")
     return "附件对照：" + "，".join(parts)
 
 def build_image_prompt(r: ImageRequest, kinds: list[str] | None = None) -> str:
@@ -1190,13 +1198,16 @@ def build_video_prompt(r: VideoRequest, kinds: list[str] | None = None) -> str:
             f"（{_reference_legend(kinds)}；只使用本次上传的这些附件，严禁使用历史素材；"
             "各附件的用途以下面的描述为准）")
     elif len(refs) > 1 and _REFERENCE_TOKEN.search(user_prompt):
+        # 用户用 @图片N / [图N] 明确指定了各参考图用途时，绝不再注入「第一张作起始画面」，
+        # 否则会与「仅作身份参考、不是首帧」这类意图直接冲突。
         reference_instruction = (
             f"基于我本次上传的 {len(refs)} 张参考图片生成视频（{_reference_legend(kinds)}；"
-            "各图片的用途以下面的描述为准，未说明时以第一张作为主要起始画面；严禁使用历史图片或其他图像）")
+            "各图片的用途严格以下面的用户描述为准；严禁使用历史图片或其他图像）")
     elif len(refs) > 1:
+        # 用户未写任何标记：只给对照表，不再硬编码第一张为起始帧，避免覆盖用户文字意图。
         reference_instruction = (
-            f"基于我本次上传的 {len(refs)} 张参考图片生成视频（以第一张作为主要起始画面，"
-            "其余图片作为主体、场景与风格参考，严禁使用历史图片或其他图像）")
+            f"基于我本次上传的 {len(refs)} 张参考图片生成视频（{_reference_legend(kinds)}；"
+            "各图片的用途以下面的用户描述为准，严禁使用历史图片或其他图像）")
     else:
         reference_instruction = (
             "基于我本次上传的参考图片附件作为第一帧参考图（严禁使用历史图片或任何其他图像，"

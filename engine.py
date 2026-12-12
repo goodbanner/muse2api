@@ -2619,6 +2619,10 @@ class MuseEngine:
         last = None
         while time.monotonic() < until:
             state = self.page.js(self._REFERENCE_STATE_JS)
+            # A completed observation can cross the budget while CDP is waiting.
+            # Never accept readiness or retry from a now-expired observation.
+            if time.monotonic() >= until:
+                break
             if not isinstance(state, dict) or not isinstance(state.get("cards"), list):
                 raise MuseGenerationError("参考素材状态无法读取，已停止生成")
             cards = state["cards"]

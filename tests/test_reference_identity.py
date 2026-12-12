@@ -142,6 +142,31 @@ class ReferenceIdentityTests(unittest.TestCase):
         self.assertEqual(self.sent, [])
         self.assert_clean()
 
+    def test_ready_observation_crossing_deadline_cannot_succeed(self):
+        def state(script):
+            if not self.sent:
+                return self.initial
+            if self.clock >= 100.6:
+                self.clock = 101.0
+            return {"cards": [card(1)], "failed": False}
+        self.engine.page.js = state
+        with self.assertRaisesRegex(MuseGenerationError, "超时"):
+            self.upload(n=1, deadline=100.7)
+        self.assertEqual(len(self.sent), 1)
+        self.assert_clean()
+
+    def test_late_empty_observation_cannot_trigger_retry(self):
+        retries = []
+        def state(script):
+            self.clock = 109.0
+            return {"cards": [], "failed": False}
+        self.engine.page.js = state
+        self.engine._set_input_files = lambda paths: retries.append((self.clock, paths))
+        with patch("engine.time.monotonic", lambda: self.clock), patch("engine.time.sleep", self.sleep):
+            with self.assertRaisesRegex(MuseGenerationError, "超时"):
+                self.engine._wait_reference_uploads([1], 107.0, [], retry_path="reference_1.png")
+        self.assertEqual(retries, [])
+
     def test_cdp_exception_fails_closed_and_cleans(self):
         self.engine._set_input_files = lambda _: (_ for _ in ()).throw(RuntimeError("CDP disconnected"))
         with self.assertRaises(MuseGenerationError) as caught:

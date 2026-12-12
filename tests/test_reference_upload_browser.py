@@ -91,6 +91,31 @@ with tempfile.TemporaryDirectory(prefix="muse-upload-check-", dir=Path.home()) a
             assert response["result"]["result"]["value"] == upload.read_text(), response
             assert page.js("document.querySelector('.chat-user-bubble input').files.length") == 0
             print("PASS: old/new layouts, history exclusion, correct input and actual file bytes", flush=True)
+            page.js("""document.body.innerHTML = '<main><div class="chat-user-bubble"><div role="alert">Upload failed</div><button aria-label="Remove attachment">reference_9.png</button></div><section><div id="cards"><div id="card1"><span id="name1">reference_1.png</span><button aria-label="Remove attachment"></button></div></div><div><textarea></textarea><input type="file" multiple></div></section></main>';""")
+            state = page.js(engine._REFERENCE_STATE_JS)
+            assert state == {"cards": [{"ref": 1, "busy": False, "failed": False, "conflict": False}], "failed": False}, state
+            page.js("document.getElementById('name1').textContent='Processing attachment'")
+            state = page.js(engine._REFERENCE_STATE_JS)
+            assert state["cards"][0]["ref"] == 1 and state["cards"][0]["busy"], state
+            page.js("document.getElementById('name1').textContent='reference_2.png'")
+            assert page.js(engine._REFERENCE_STATE_JS)["cards"][0]["conflict"]
+            page.js("document.getElementById('card1').remove();document.getElementById('cards').innerHTML='<div>reference_2.png<button aria-label=\"Remove attachment\"></button></div><div>reference_1.png<button aria-label=\"Remove attachment\"></button></div>'")
+            assert [c["ref"] for c in page.js(engine._REFERENCE_STATE_JS)["cards"]] == [2, 1]
+            page.js("document.getElementById('cards').firstElementChild.insertAdjacentHTML('beforeend','<div role=\"alert\">Upload failed</div>')")
+            assert page.js(engine._REFERENCE_STATE_JS)["cards"][0]["failed"]
+            print("PASS: real DOM identity, cached names, Processing, conflict, reordering and failed cards", flush=True)
+            page.js("""document.body.innerHTML='<form><div id="uploaded"></div><textarea></textarea><input type="file" multiple></form>';
+              document.querySelector('input').addEventListener('change',function(e){
+                var card=document.createElement('div'), name=document.createElement('span'), busy=document.createElement('span'), button=document.createElement('button');
+                name.textContent=e.target.files[0].name;busy.textContent='Processing attachment';button.setAttribute('aria-label','Remove attachment');
+                button.onclick=function(){card.remove();};card.append(name,busy,button);document.getElementById('uploaded').append(card);
+                setTimeout(function(){busy.remove();},200);
+              });""")
+            data = "data:image/png;base64,Zml4dHVyZQ=="
+            result = engine._attach_images([data, data], deadline=time.monotonic() + 20)
+            assert [c["ref"] for c in page.js(engine._REFERENCE_STATE_JS)["cards"]] == [1, 2]
+            shutil.rmtree(result["dir"])
+            print("PASS: actual CDP sequential two-reference upload waits for processing/readiness", flush=True)
     finally:
         if page:
             try:

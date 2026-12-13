@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>muse2api 图片 / 视频工作台 · r6</title>
+<style>
+  :root{
+    --bg:#0f1116; --card:#181b23; --card2:#20242e; --line:#2a2f3b;
+    --fg:#e7e9ee; --muted:#9aa1b1; --accent:#5b8cff; --ok:#37c98b;
+    --warn:#f0b429; --err:#ff5c5c; --radius:12px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:900px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 22px;font-size:13px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 20px;margin-bottom:16px}
+  .card h2{font-size:15px;margin:0 0 14px;display:flex;align-items:center;gap:8px}
+  .card h2 .n{display:inline-flex;width:22px;height:22px;border-radius:6px;background:var(--accent);
+    color:#fff;font-size:12px;align-items:center;justify-content:center}
+  label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px}
+  input[type=text],input[type=password],input[type=number],select,textarea{
+    width:100%;background:var(--card2);border:1px solid var(--line);border-radius:8px;
+    color:var(--fg);padding:9px 11px;font:inherit;outline:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+  textarea{resize:vertical;min-height:78px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .field{margin-bottom:12px}
+  .field:last-child{margin-bottom:0}
+  .hint{font-size:11px;color:var(--muted);margin-top:5px}
+  button{cursor:pointer;font:inherit;border:none;border-radius:8px;padding:9px 16px;font-weight:600}
+  .btn{background:var(--accent);color:#fff}
+  .btn:hover{filter:brightness(1.1)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn-ghost{background:var(--card2);color:var(--fg);border:1px solid var(--line)}
+  .btn-danger{background:#3a2026;color:var(--err);border:1px solid #5a2a32}
+  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .drop{border:1px dashed var(--line);border-radius:10px;padding:16px;text-align:center;
+    color:var(--muted);cursor:pointer;transition:.15s}
+  .drop:hover{border-color:var(--accent);color:var(--fg)}
+  .drop:focus-within{border-color:var(--accent)}
+  .drop input{display:block;width:100%;margin-top:8px;color:var(--fg);font:inherit;cursor:pointer}
+  .drop input::file-selector-button{background:var(--card2);color:var(--fg);border:1px solid var(--line);
+    border-radius:6px;padding:7px 10px;margin-right:8px;cursor:pointer}
+  .material-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .images-column{grid-column:1/-1}
+  .material-status{font-size:12px;color:var(--ok);margin-top:8px}
+  .material-error{font-size:12px;color:#ff9d9d;white-space:pre-line;overflow-wrap:anywhere}
+  .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .thumb{position:relative;width:148px;border:1px solid var(--line);border-radius:8px;
+    overflow:hidden;background:var(--card2);font-size:11px}
+  .thumb img,.thumb .ph{width:100%;height:96px;object-fit:contain;display:block;background:#111}
+  .thumb .ph{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:22px}
+  .thumb .ph.preview-error{font-size:12px;padding:8px;text-align:center}
+  .thumb .rank{position:absolute;top:3px;left:3px;background:#142549e8;color:#d9e5ff;
+    padding:1px 6px;border-radius:4px;font-size:11px;pointer-events:none}
+  .thumb:first-child .rank{background:#164b36ed;color:#adffda}
+  .thumb .meta{padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .thumb .order-controls{display:flex;gap:4px;flex-wrap:wrap;padding:0 6px 6px}
+  .thumb .order-controls button{padding:3px 6px;font-size:11px;font-weight:400;border-radius:4px}
+  .thumb button:disabled{opacity:.35;cursor:default}
+  .thumb.audio-thumb{width:100%;max-width:420px;padding-top:22px}
+  .thumb audio{display:block;width:100%;min-width:0;height:40px}
+  .thumb .del{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;
+    background:#000a;color:#fff;font-size:13px;line-height:20px;padding:0;text-align:center;cursor:pointer}
+  .status{margin-top:8px;font-size:13px;color:var(--muted)}
+  .status b{color:var(--fg)}
+  .progress{height:7px;background:var(--card2);border-radius:5px;overflow:hidden;margin-top:9px}
+  .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--ok));
+    width:0;transition:width .4s}
+  .log{background:#0b0d11;border:1px solid var(--line);border-radius:8px;padding:10px 12px;
+    font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;color:var(--muted);
+    max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+  .alert{padding:11px 13px;border-radius:8px;margin-top:10px;font-size:13px}
+  .alert.err{background:#2a161a;color:#ff8b8b;border:1px solid #5a2a32}
+  .alert.ok{background:#12261e;color:#6fe0b0;border:1px solid #23543f}
+  .alert.info{background:#16223a;color:#9db8ff;border:1px solid #2b4372}
+  video{width:100%;border-radius:10px;background:#000;margin-top:10px}
+  .links{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .links a{color:var(--accent);text-decoration:none;border:1px solid var(--line);
+    border-radius:8px;padding:8px 14px}
+  .links a:hover{border-color:var(--accent)}
+  details{margin-top:12px}
+  summary{cursor:pointer;color:var(--muted);font-size:12px}
+  .pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;
+    background:var(--card2);border:1px solid var(--line);color:var(--muted)}
+  .pill.on{color:var(--ok);border-color:#23543f}
+  .pill.off{color:var(--err);border-color:#5a2a32}
+  code{background:var(--card2);padding:1px 5px;border-radius:4px;color:#cbd3e6}
+  .history-item{border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:10px;overflow-wrap:anywhere}
+  .history-item.selected{border-color:var(--accent)}
+  .history-item .bar{margin-top:8px;gap:7px}
+  .history-item button,.history-item a{font-size:12px;padding:6px 10px}
+  .history-item a{color:var(--accent)}
+  .history-item .prompt-text{white-space:pre-wrap;max-height:160px;overflow:auto}
+  .history-item .error-text{color:#ff9d9d;white-space:pre-wrap}
+  .history-list{max-height:560px;overflow:auto}
+  .status,.notice{overflow-wrap:anywhere}
+  [hidden]{display:none!important}
+  .mode-tabs{display:flex;gap:8px;margin-bottom:16px}
+  .mode-tabs button{flex:1;background:var(--card2);color:var(--muted);border:1px solid var(--line)}
+  .mode-tabs button[aria-selected=true]{background:#20365e;border-color:var(--accent);color:#e7eeff}
+  button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  .result-image{display:block;width:100%;max-height:720px;object-fit:contain;background:#111;border-radius:10px;margin-top:12px}
+  @media(max-width:600px){.material-grid,.row,.row3{grid-template-columns:1fr}.wrap{padding:20px 12px 40px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>muse2api 图片 / 视频工作台 <span class="pill">r6 · 鉴权视频</span></h1>
+  <p class="sub">图片与视频分别生成，素材、提示词和任务互不混用。服务端受理后可离开页面，在对应页签恢复进度、查看历史与管理生成文件。</p>
+
+  <!-- 连接 -->
+  <div class="card">
+    <h2><span class="n">1</span>连接与鉴权</h2>
+    <div class="row">
+      <div class="field">
+        <label>API Base</label>
+        <input type="text" id="apiBase" value="http://127.0.0.1:18610" spellcheck="false">
+      </div>
+      <div class="field">
+        <label>API Key（Bearer，仅存本机浏览器）</label>
+        <input type="password" id="apiKey" placeholder="m2a_..." spellcheck="false" autocomplete="off">
+      </div>
+    </div>
+    <div class="bar">
+      <button class="btn-ghost" id="btnTest">测试连接</button>
+      <span class="pill" id="connPill">未测试</span>
+      <span class="hint" style="margin:0">健康端点 /healthz · 鉴权 /v1/models 返回 401 属正常</span>
+    </div>
+    <div id="testMsg"></div>
+  </div>
+
+  <div class="mode-tabs" role="tablist" aria-label="生成类型">
+    <button type="button" id="videoTab" role="tab" aria-selected="true" aria-controls="videoStudio">视频生成</button>
+    <button type="button" id="imageTab" role="tab" aria-selected="false" aria-controls="imageStudio" tabindex="-1">图片生成</button>
+  </div>
+  <section id="videoStudio" role="tabpanel" aria-labelledby="videoTab">
+  <!-- 视频素材 -->
+  <div class="card">
+    <h2><span class="n">2</span>参考素材 <span class="hint" style="margin:0">总数 ≤ 10 · 单文件 ≤ 40MB · 总量 ≤ 100MB</span></h2>
+    <div class="material-grid">
+      <div class="images-column">
+        <label>图片（按序号作为参考）</label>
+        <label class="drop" data-for="imgInput" for="imgInput">选择或拖入图片（可多选、可继续追加）<input type="file" id="imgInput" accept="image/*" multiple></label>
+        <div class="hint" style="margin-top:4px">下方按序号显示全部参考图，可前移、后移或设为参考图1。请在提示词中指定每张图的用途；第 1 张不会自动作为首帧。</div>
+        <div class="material-status" id="imgStatus" role="status" aria-live="polite">已添加 0 张图片</div>
+        <div class="material-error" id="imgMsg" role="alert"></div>
+        <div class="thumbs" id="imgThumbs" aria-label="已添加图片，按提交顺序排列"></div>
+      </div>
+      <div>
+        <label>音频（参考）</label>
+        <label class="drop" data-for="audInput" for="audInput">选择或拖入音频<input type="file" id="audInput" accept="audio/*" multiple></label>
+        <div class="hint">读取完成后可直接播放、暂停和拖动试听；试听只在本机进行，不会提交生成。</div>
+        <div class="material-status" id="audStatus" role="status" aria-live="polite">已添加 0 个音频</div>
+        <div class="material-error" id="audMsg" role="alert"></div>
+        <div class="thumbs" id="audThumbs"></div>
+      </div>
+      <div>
+        <label>视频（运镜参考，不作首帧）</label>
+        <label class="drop" data-for="vidInput" for="vidInput">选择或拖入视频<input type="file" id="vidInput" accept="video/*" multiple></label>
+        <div class="material-status" id="vidStatus" role="status" aria-live="polite">已添加 0 个视频</div>
+        <div class="material-error" id="vidMsg" role="alert"></div>
+        <div class="thumbs" id="vidThumbs"></div>
+      </div>
+    </div>
+    <div class="hint">素材暂存在本页，刷新或关闭页面后会清空；点击「提交生成」时才发往 API。提交顺序为「图片 → 视频 → 音频」，图片以当前序号为准。</div>
+  </div>
+
+  <!-- 参数 -->
+  <div class="card">
+    <h2><span class="n">3</span>提示词与参数</h2>
+    <div class="field">
+      <label>提示词（描述想要的画面与运动）</label>
+      <textarea id="prompt" placeholder="例：画面中的人物缓缓转身，镜头缓慢推进，暖色调电影质感"></textarea>
+    </div>
+    <div class="row3">
+      <div class="field">
+        <label>请求时长（秒）</label>
+        <select id="duration">
+          <option value="2">2 秒</option>
+          <option value="3">3 秒</option>
+          <option value="4">4 秒</option>
+          <option value="5">5 秒</option>
+          <option value="6" selected>6 秒（默认）</option>
+          <option value="8">8 秒</option>
+          <option value="10">10 秒</option>
+          <option value="12">12 秒</option>
+          <option value="16">16 秒</option>
+          <option value="20">20 秒</option>
+          <option value="30">30 秒</option>
+        </select>
+        <div class="hint">时长仅为请求参数，实际以生成文件为准；上游可能返回约 10 秒等其他时长。</div>
+      </div>
+      <div class="field">
+        <label>宽高比</label>
+        <select id="aspect">
+          <option value="">默认</option>
+          <option value="16:9">16:9 横屏</option>
+          <option value="9:16">9:16 竖屏</option>
+          <option value="1:1">1:1</option>
+          <option value="4:3">4:3</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>分辨率</label>
+        <select id="resolution">
+          <option value="">默认</option>
+          <option value="480p">480p</option>
+          <option value="720p">720p</option>
+          <option value="1080p">1080p</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>超时（秒，后端生成上限，默认按服务端）</label>
+      <input type="number" id="timeout" placeholder="留空用服务端默认" min="60" max="1800" step="30">
+    </div>
+  </div>
+
+  <!-- 提交 -->
+  <div class="card">
+    <h2><span class="n">4</span>提交与进度</h2>
+    <div class="bar">
+      <button class="btn" id="btnSubmit">提交生成</button>
+      <button class="btn-ghost" id="btnCancel" style="display:none">暂停查询（不取消任务）</button>
+      <button class="btn-ghost" id="btnResume" style="display:none">恢复查询</button>
+      <span class="pill" id="taskPill">空闲</span>
+    </div>
+    <div id="submitMsg" role="alert"></div>
+    <div class="status" id="statusLine"></div>
+    <div id="backgroundNotice" role="status" aria-live="polite"></div>
+    <div class="progress"><i id="progressBar"></i></div>
+    <div class="log" id="logBox" style="margin-top:12px">等待提交…</div>
+  </div>
+
+  <!-- 结果 -->
+  <div class="card" id="resultCard" style="display:none">
+    <h2><span class="n">5</span>生成结果</h2>
+    <div class="alert ok" id="successMsg">生成成功</div>
+    <div class="bar" style="margin-top:12px">
+      <button type="button" class="btn-ghost" id="btnLoadVideo">加载视频（播放 / 下载）</button>
+      <button type="button" class="btn-ghost" id="btnCancelVideo" style="display:none">取消加载</button>
+    </div>
+    <div class="status" id="videoLoadStatus" role="status" aria-live="polite"></div>
+    <video id="videoPlayer" controls playsinline preload="none" hidden></video>
+    <div class="links">
+      <a id="openLink" href="#" target="_blank" rel="noopener">在新标签打开</a>
+      <a id="dlLink" href="#" download="muse-video.mp4">下载视频</a>
+    </div>
+    <details><summary>查看原始返回 JSON</summary><pre class="log" id="rawJson"></pre></details>
+  </div>
+  <div class="card" id="historyCard">
+    <h2><span class="n">6</span>生成历史与文件</h2>
+    <div class="bar">
+      <button class="btn-ghost" id="btnHistory">刷新历史 / 恢复进度</button>
+      <button class="btn-ghost" id="btnMoreHistory" style="display:none">加载更早记录</button>
+      <span class="hint" id="historyStatus" role="status" aria-live="polite">填写连接和 API Key 后查询。</span>
+    </div>
+    <div class="hint">视频历史保存在当前 API 服务端，可跨页面恢复。删记录保留文件；删文件保留记录。删除会影响连接同一服务的其他设备，操作前会确认具体目标。</div>
+    <div class="hint storage-note" id="storageNote"></div>
+    <div id="historyMsg" role="alert"></div>
+    <div id="historyList" class="history-list"></div>
+    <details id="filesDetails"><summary>管理服务端生成文件（含已删记录留下的文件）</summary>
+      <div class="hint">只管理盒子上的生成文件，不会删除手机原始素材或已下载的副本。</div>
+      <div id="filesStatus" class="hint"></div>
+      <div id="filesList" class="history-list"></div>
+    </details>
+  </div>
+  </section>
+  <section id="imageStudio" role="tabpanel" aria-labelledby="imageTab" hidden>
+    <div class="card">
+      <h2><span class="n">2</span>图片参考素材 <span class="hint" style="margin:0">最多 10 张 · 单张 ≤ 40MB · 总量 ≤ 100MB</span></h2>
+      <label class="drop" data-for="image-imgInput" for="image-imgInput">选择或拖入参考图片（可多选、可追加）<input type="file" id="image-imgInput" accept="image/*" multiple></label>
+      <div class="hint">不选参考图即可文生图。编号按下方顺序对应 <code>[图1]</code>、<code>[图2]</code>；可前移、后移和设为首图。请在提示词中指定每张参考图的用途。</div>
+      <div class="material-status" id="image-imgStatus" role="status" aria-live="polite">已添加 0 张图片</div>
+      <div class="material-error" id="image-imgMsg" role="alert"></div>
+      <div class="thumbs" id="image-imgThumbs" aria-label="参考图片，按提交顺序排列"></div>
+      <div class="hint">刷新或关闭会清空尚未提交的素材。只有点击“生成图片”才上传；不会使用视频页签的图片、音频或视频。</div>
+    </div>
+    <div class="card">
+      <h2><span class="n">3</span>图片提示词与参数</h2>
+      <div class="field"><label for="image-prompt">提示词（描述画面及每张参考图的作用）</label><textarea id="image-prompt" placeholder="例：写实摄影，16:9 合影。人物面部参考[图1]，服装参考[图2]，场景参考[图3]。"></textarea></div>
+      <div class="row">
+        <div class="field"><label for="image-aspect">宽高比</label><select id="image-aspect"><option value="">默认</option><option value="16:9">16:9 横图</option><option value="9:16">9:16 竖图</option><option value="1:1">1:1</option><option value="4:3">4:3</option><option value="3:4">3:4</option><option value="3:2">3:2</option><option value="2:3">2:3</option></select></div>
+        <div class="field"><label for="image-timeout">超时（秒，留空按服务端）</label><input type="number" id="image-timeout" min="1" max="600" placeholder="1–600 秒"></div>
+      </div>
+      <div class="hint">每次生成 1 张图片。素材数量限制是本页的上传上限，生成效果和画幅以服务端返回为准。</div>
+    </div>
+    <div class="card">
+      <h2><span class="n">4</span>图片提交与进度</h2>
+      <div class="bar"><button class="btn" id="image-btnSubmit">生成图片</button><button class="btn-ghost" id="image-btnCancel" style="display:none">暂停查询（不取消任务）</button><button class="btn-ghost" id="image-btnResume" style="display:none">恢复查询</button><span class="pill" id="image-taskPill">空闲</span></div>
+      <div id="image-submitMsg" role="alert"></div>
+      <div class="status" id="image-statusLine"></div><div class="notice" id="image-backgroundNotice" role="status" aria-live="polite"></div>
+      <div class="progress"><i id="image-progressBar"></i></div><div class="log" id="image-logBox" style="margin-top:12px">等待提交…</div>
+    </div>
+    <div class="card" id="image-resultCard" style="display:none">
+      <h2><span class="n">5</span>图片生成结果</h2><div class="alert ok" id="image-successMsg"></div>
+      <img class="result-image" id="image-imagePlayer" alt="生成的图片" hidden>
+      <div class="links"><a id="image-openLink" href="#" target="_blank" rel="noopener">打开原图</a><a id="image-dlLink" href="#" download="muse-image.png">下载图片</a></div>
+      <details><summary>查看原始返回 JSON</summary><pre class="log" id="image-rawJson"></pre></details>
+    </div>
+    <div class="card" id="image-historyCard">
+      <h2><span class="n">6</span>图片历史与文件</h2>
+      <div class="bar"><button class="btn-ghost" id="image-btnHistory">刷新历史 / 恢复进度</button><button class="btn-ghost" id="image-btnMoreHistory" style="display:none">加载更早记录</button><span class="hint" id="image-historyStatus" role="status" aria-live="polite">填写连接和 API Key 后查询。</span></div>
+      <div class="hint">这里只显示图片任务。历史由服务端保存；删记录保留图片文件，删图片文件保留历史。每次删除前会确认具体目标。</div>
+      <div class="hint storage-note" id="image-storageNote"></div><div id="image-historyMsg" role="alert"></div><div id="image-historyList" class="history-list"></div>
+      <details id="image-filesDetails"><summary>管理服务端图片文件（含已删记录留下的图片）</summary><div class="hint">只管理盒子生成文件，不会删除原始参考图或已下载副本。</div><div id="image-filesStatus" class="hint"></div><div id="image-filesList" class="history-list"></div></details>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+
+  // ---- 持久化（仅本机）----
+  // 受限环境（DSH 预览沙箱 / file:// 某些浏览器）下 localStorage 可能抛
+  // SecurityError，导致整个初始化中断、按钮事件全部未绑定。此处做安全降级：
+  // 访问 localStorage 全部包 try/catch，失败时回退到内存对象，保证页面仍可用。
+  var memStore = {}, storageOK = true;
+  function lsGet(k){
+    try { return localStorage.getItem(k); } catch(e){ storageOK=false; return memStore[k] || null; }
+  }
+  function lsSet(k, v){
+    try { localStorage.setItem(k, v); } catch(e){ storageOK=false; memStore[k] = v; }
+    storageNote();
+  }
+  function storageNote(){ Array.prototype.forEach.call(document.querySelectorAll('.storage-note'),function(el){ el.textContent = storageOK ? '浏览器只保存连接和最近查看的任务 ID，不保存素材或生成文件副本。' : '浏览器不允许持久保存连接；下次需重新填写 API 地址和 Key，再刷新服务端历史。任务与历史仍由服务端保存。'; }); }
+  var savedBase = lsGet('m2a_base');
+  var savedKey  = lsGet('m2a_key');
+  if(savedBase) $('apiBase').value = savedBase;
+  if(savedKey)  $('apiKey').value  = savedKey;
+
+  function base(){ return $('apiBase').value.trim().replace(/\/+$/,''); }
+  function key(){ return $('apiKey').value.trim(); }
+  function authHeaders(cfg){
+    var h = {'Content-Type':'application/json'};
+    var k = cfg ? cfg.key : key();
+    if(k) h['Authorization'] = 'Bearer ' + k;
+    return h;
+  }
+  function saveCfg(){ lsSet('m2a_base', base()); lsSet('m2a_key', key()); }
+
+  function esc(s){ return String(s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function setPill(el,text,cls){ el.textContent=text; el.className='pill'+(cls?' '+cls:''); }
+  function alertBox(container,cls,html){ container.innerHTML='<div class="alert '+cls+'">'+html+'</div>'; }
+  $('btnTest').onclick=function(){
+    saveCfg(); var btn=this, c={base:base(),key:key()}; btn.disabled=true; setPill($('connPill'),'测试中…','');
+    alertBox($('testMsg'),'info','正在请求 '+esc(c.base)+' /healthz …');
+    fetch(c.base+'/healthz',{headers:authHeaders(c)}).then(function(r){ return r.text().then(function(t){ return {status:r.status,body:t}; }); }).then(function(res){
+      if(c.base!==base()||c.key!==key()) return;
+      setPill($('connPill'),res.status===200?'已连接':'HTTP '+res.status,res.status===200?'on':'off');
+      alertBox($('testMsg'),res.status===200?'ok':'err',esc(res.body.slice(0,200))+(res.status===200?'（鉴权在提交时校验）':''));
+    }).catch(function(e){ if(c.base===base()&&c.key===key()){ setPill($('connPill'),'不可达','off'); alertBox($('testMsg'),'err','无法连接：'+esc(e.message)+'。检查 API 地址和网络后重试。'); } }).finally(function(){ btn.disabled=false; });
+  };
+
+  // 同一套素材/任务流程按页签实例化；DOM、素材和轮询状态分别归属各自工作台。
+  function createStudio(kind,prefix){
+  var $=function(id){ return document.getElementById(prefix+id); };
+  var isImage=kind==='image', kindLabel=isImage?'图片':'视频';
+  var taskPath=isImage?'/v1/images/tasks':'/v1/videos';
+  // ---- 素材状态 ----
+  var assets = { images:[], audios:[], videos:[] };
+  var LIMITS = { count:10, single:40*1024*1024, total:100*1024*1024 };
+
+  function fmtSize(b){ return (b/1024/1024).toFixed(2)+' MB'; }
+
+  function bindPicker(inputId, thumbsId, kind){
+    var input = $(inputId), thumbs = $(thumbsId);
+    // 保留本次原生选择结果；下次打开前重置，允许再次追加同一文件。
+    input.addEventListener('click', function(){ input.value=''; });
+    input.addEventListener('change', function(){
+      var files = Array.prototype.slice.call(input.files || []);
+      addFiles(files, kind);
+    });
+    // label 与可见原生 input 直接关联，由浏览器处理鼠标和键盘激活。
+    var drop = input.parentNode;
+    // 拖拽
+    ['dragenter','dragover'].forEach(function(ev){
+      drop.addEventListener(ev, function(e){ e.preventDefault(); drop.style.borderColor='var(--accent)'; });
+    });
+    ['dragleave','drop'].forEach(function(ev){
+      drop.addEventListener(ev, function(e){ e.preventDefault(); drop.style.borderColor=''; });
+    });
+    drop.addEventListener('drop', function(e){ addFiles(e.dataTransfer.files, kind); });
+  }
+
+  function totalCount(){ return assets.images.length + assets.audios.length + assets.videos.length; }
+  function totalBytes(){
+    return assets.images.concat(assets.audios, assets.videos)
+      .reduce(function(s,a){ return s + a.size; }, 0);
+  }
+
+  function materialFeedback(kind, text){
+    var id = {images:'imgMsg', audios:'audMsg', videos:'vidMsg'}[kind];
+    $(id).textContent = text;
+  }
+
+  function addFiles(fileList, kind){
+    var errs = [];
+    materialFeedback(kind, '');
+    Array.prototype.forEach.call(fileList, function(f){
+      if(totalCount() >= LIMITS.count){ errs.push('素材总数已达 '+LIMITS.count+' 个'); return; }
+      if(f.size > LIMITS.single){ errs.push(f.name+' 超过单文件 40MB'); return; }
+      if(totalBytes() + f.size > LIMITS.total){ errs.push(f.name+' 会超出总量 100MB'); return; }
+      // 读取前占位：限制包含读取中的文件，列表顺序也不受读取完成先后影响。
+      var asset = { name:f.name, size:f.size, type:f.type, dataUrl:'', reading:true };
+      assets[kind].push(asset);
+      function readFailed(){
+        var idx = assets[kind].indexOf(asset);
+        if(idx < 0) return;
+        assets[kind].splice(idx,1);
+        var msg = f.name+' 读取失败，请重新选择本地文件';
+        materialFeedback(kind, msg);
+        log('素材提示：'+msg, 'warn');
+        renderThumbs(kind);
+      }
+      try{
+        var reader = new FileReader();
+        reader.onload = function(){
+          if(assets[kind].indexOf(asset) < 0) return; // 读取中已被移除
+          asset.dataUrl = String(reader.result);
+          asset.reading = false;
+          renderThumbs(kind);
+        };
+        reader.onerror = reader.onabort = readFailed;
+        reader.readAsDataURL(f);
+      } catch(e){ readFailed(); }
+    });
+    renderThumbs(kind);
+    if(errs.length){
+      materialFeedback(kind, errs.join('；'));
+      log('素材提示：'+errs.join('；'), 'warn');
+    }
+  }
+
+  function renderThumbs(kind){
+    var map = [['imgThumbs','images','imgStatus','张图片']];
+    if(!isImage) map=map.concat([['audThumbs','audios','audStatus','个音频'],['vidThumbs','videos','vidStatus','个视频']]);
+    map.forEach(function(pair){
+      if(kind && pair[1] !== kind) return;
+      var box = $(pair[0]), list = assets[pair[1]];
+      var pending = list.filter(function(a){ return a.reading; }).length;
+      $(pair[2]).textContent = '已添加 '+list.length+' '+pair[3]+(pending ? ' · '+pending+' 个读取中…' : (list.length ? ' · 已就绪，待提交' : ''));
+      Array.prototype.forEach.call(box.querySelectorAll('audio'),function(audio){ audio.pause(); audio.removeAttribute('src'); audio.load(); });
+      box.innerHTML = '';
+      list.forEach(function(a, idx){
+        var d = document.createElement('div'); d.className='thumb'; d.tabIndex=-1;
+        var isImg = pair[1] === 'images';
+        if(pair[1] === 'audios' && !a.reading){
+          d.className += ' audio-thumb';
+          var audio = document.createElement('audio'); audio.controls=true; audio.preload='metadata';
+          audio.setAttribute('aria-label','试听 '+a.name);
+          audio.onerror=function(){ materialFeedback('audios',a.name+' 无法在此浏览器试听；可改选 MP3、WAV 或 AAC。文件仍在待提交列表，可移除后重新选择。'); };
+          audio.onplay=function(){ Array.prototype.forEach.call($('audThumbs').querySelectorAll('audio'),function(other){ if(other!==audio) other.pause(); }); };
+          audio.src=a.dataUrl; d.appendChild(audio);
+        } else if(isImg && !a.reading){
+          var im = document.createElement('img'); im.alt=a.name;
+          im.onerror = function(){
+            var fallback = document.createElement('div'); fallback.className='ph preview-error';
+            fallback.textContent='无法预览此格式';
+            im.replaceWith(fallback);
+            materialFeedback('images', a.name+' 已添加，但浏览器无法预览此格式；需要预览时请改选 JPG、PNG 或 WebP。');
+          };
+          im.src=a.dataUrl; d.appendChild(im);
+        } else {
+          var ph = document.createElement('div'); ph.className='ph';
+          ph.textContent = a.reading ? '…' : (/^audio\//.test(a.type) ? '♪' : (/^video\//.test(a.type) ? '▶' : '▪'));
+          d.appendChild(ph);
+        }
+        if(isImg){
+          var rank = document.createElement('span'); rank.className='rank';
+          rank.textContent = isImage?'[图'+(idx+1)+']':'参考图 '+(idx+1);
+          d.appendChild(rank);
+        }
+        var m = document.createElement('div'); m.className='meta';
+        m.textContent = a.name+' · '+fmtSize(a.size)+(a.reading ? ' · 读取中…' : ''); m.title=m.textContent;
+        d.appendChild(m);
+        var x = document.createElement('button'); x.type='button'; x.className='del'; x.textContent='×';
+        x.title='移除'; x.setAttribute('aria-label','移除 '+a.name);
+        x.onclick = function(){ assets[pair[1]].splice(idx,1); renderThumbs(pair[1]); };
+        d.appendChild(x);
+        if(isImg){
+          var controls = document.createElement('div'); controls.className='order-controls';
+          function orderButton(text, target, cls){
+            var btn = document.createElement('button'); btn.type='button'; btn.className='btn-ghost '+cls;
+            btn.textContent=text; btn.disabled=target<0 || target>=list.length || target===idx;
+            btn.setAttribute('aria-label',text+' '+a.name);
+            btn.onclick=function(){
+              list.splice(idx,1); list.splice(target,0,a); renderThumbs('images');
+              box.children[target].focus();
+            };
+            controls.appendChild(btn);
+          }
+          orderButton('前移',idx-1,'move-prev'); orderButton('后移',idx+1,'move-next');
+          if(idx>0) orderButton(isImage?'设为首图':'设为参考图1',0,'make-first');
+          d.appendChild(controls);
+        }
+        box.appendChild(d);
+      });
+    });
+  }
+
+  bindPicker('imgInput','imgThumbs','images');
+  if(!isImage){ bindPicker('audInput','audThumbs','audios'); bindPicker('vidInput','vidThumbs','videos'); }
+
+  // ---- 日志与状态 ----
+  function log(msg, level){
+    var box = $('logBox');
+    var t = new Date().toLocaleTimeString('zh-CN', {hour12:false});
+    box.textContent += '\n['+t+'] '+msg;
+    box.scrollTop = box.scrollHeight;
+  }
+  // ---- 提交与轮询 ----
+  var pollTimer=null, pollVersion=0, connectionVersion=0, historyVersion=0;
+  var startTime=0, lastTaskId=null, activeTask=null, submitting=false, mutating=false;
+  var taskRows=[], mediaRows=[], mediaLoaded=false, historyLimit=100, scope=base()+'\n'+key();
+  var contentVersion=0, videoContent=null;
+
+  function buildPayload(){
+    var p = $('prompt').value.trim();
+    if(!p) throw new Error('请填写提示词');
+    if(assets.images.concat(assets.audios, assets.videos).some(function(a){ return a.reading; })){
+      throw new Error('素材正在读取，请稍候再提交');
+    }
+    var body = {prompt:p};
+    if(isImage){ body.model='muse-image'; body.n=1; body.response_format='url'; body.async=true; }
+    else body.duration=parseInt($('duration').value,10)||6;
+    var ar = $('aspect').value, res = isImage?'':$('resolution').value, to = Number($('timeout').value);
+    if($('timeout').value && (!Number.isInteger(to)||to<1||to>(isImage?600:1800))) throw new Error('超时须为 1–'+(isImage?600:1800)+' 秒的整数');
+    if(ar) body.aspect_ratio = ar;
+    if(res) body.resolution = res;
+    if(to) body.timeout = to;
+    // 素材：纯 data URL 字符串（后端 _image_value 对 str 直接返回）
+    if(assets.images.length) body.images = assets.images.map(function(a){ return a.dataUrl; });
+    if(assets.videos.length) body.videos = assets.videos.map(function(a){ return a.dataUrl; });
+    if(assets.audios.length) body.audios = assets.audios.map(function(a){ return a.dataUrl; });
+    return body;
+  }
+
+  function absUrl(u){
+    if(!u) return '';
+    if(/^https?:\/\//i.test(u)) return u;
+    return base() + (u.charAt(0)==='/' ? '' : '/') + u;
+  }
+
+  function fmtDur(s){
+    var m = Math.floor(s/60), ss = s%60;
+    return (m? m+'分':'') + ss + '秒';
+  }
+
+  // 服务端是任务/文件的唯一持久化来源；这里只缓存当前视图及最近查看的 ID。
+  function stopPolling(){
+    ++pollVersion;
+    if(pollTimer) clearTimeout(pollTimer);
+    pollTimer=null; $('btnCancel').style.display='none';
+  }
+  function clearResult(){
+    releaseVideoContent();
+    if(isImage){ $('imagePlayer').removeAttribute('src'); $('imagePlayer').hidden=true; }
+    else { $('videoPlayer').pause(); $('videoPlayer').removeAttribute('src'); $('videoPlayer').load(); $('videoPlayer').hidden=true; }
+    $('openLink').removeAttribute('href'); $('dlLink').removeAttribute('href');
+    $('resultCard').style.display='none';
+  }
+  function connectionChanged(){
+    ++connectionVersion; ++historyVersion; stopPolling();
+    scope=base()+'\n'+key(); activeTask=null; lastTaskId=null; submitting=false; mutating=false;
+    taskRows=[]; mediaRows=[]; mediaLoaded=false; historyLimit=100;
+    $('btnSubmit').disabled=false; $('btnResume').style.display='none';
+    $('btnHistory').disabled=false; $('btnMoreHistory').style.display='none';
+    $('historyList').textContent=''; $('filesList').textContent=''; $('historyMsg').textContent='';
+    $('historyStatus').textContent='连接已变更，请刷新历史。'; $('filesStatus').textContent='';
+    $('statusLine').textContent=''; $('backgroundNotice').textContent=''; $('progressBar').style.width='0';
+    setPill($('taskPill'),'空闲',''); clearResult();
+  }
+  function config(){
+    if(scope!==base()+'\n'+key()) connectionChanged();
+    return {base:base(),key:key(),version:connectionVersion};
+  }
+  function current(c){ return c.version===connectionVersion && c.base===base() && c.key===key(); }
+  function recentKey(c){ return (isImage?'m2a_recent_image_task:':'m2a_recent_task:')+c.base; }
+  function request(c,path,method,body){
+    if(!current(c)) return Promise.reject(new Error('连接已变更，请刷新后重试'));
+    return fetch(c.base+path,{method:method||'GET',headers:authHeaders(c),body:body===undefined?undefined:JSON.stringify(body)})
+      .then(function(r){ return r.text().then(function(text){
+        var j; try{ j=JSON.parse(text); }catch(e){ var parseError=new Error('HTTP '+r.status+' 非 JSON：'+text.slice(0,180)); parseError.status=r.status; throw parseError; }
+        if(!r.ok){ var err=new Error('HTTP '+r.status+'：'+String(j.detail||j.error||text).slice(0,300)); err.status=r.status; throw err; }
+        return j;
+      }); });
+  }
+  function status(t){ return String(t.status||'unknown').toLowerCase(); }
+  function succeeded(t){ return ['completed','succeeded','success','done'].indexOf(status(t))>=0; }
+  function finished(t){ return succeeded(t) || ['failed','error','cancelled','canceled'].indexOf(status(t))>=0; }
+  function statusText(t){ return {queued:'排队中',pending:'等待中',processing:'生成中',running:'生成中',completed:'已完成',succeeded:'已完成',success:'已完成',done:'已完成',failed:'失败',error:'失败',cancelled:'已取消',canceled:'已取消',unknown:'待查询'}[status(t)]||status(t); }
+  function progress(t){ var n=Number(t.progress); return succeeded(t)?100:Math.max(0,Math.min(finished(t)?100:99,isFinite(n)?n:0)); }
+  function safeName(name){ return typeof name==='string' && name.length>0 && !/[\/\\\x00-\x1f]/.test(name) && name.indexOf('..')<0; }
+  function output(t){ return t.result||t.video||{}; }
+  function filename(t){ var n=output(t).filename||''; return safeName(n)?n:''; }
+  function videoUrl(t){ return t.url||output(t).url||''; }
+  // 仅向用户配置的 API 发鉴权；旧接口兼容也只允许该 API 的单层媒体文件。
+  function apiUrl(c){
+    var u=new URL(c.base);
+    if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.search||u.hash) throw new Error('API 地址须为不含账号、查询参数或片段的 HTTP(S) 地址');
+    return u;
+  }
+  function legacyMedia(t,c){
+    var api=apiUrl(c), n=filename(t), prefix=new URL(c.base+'/v1/media/').pathname;
+    if(!n){
+      var raw=videoUrl(t); if(!raw) return null;
+      try{
+        var u=new URL(raw,c.base+'/');
+        if(u.origin!==api.origin||u.username||u.password||u.pathname.indexOf(prefix)!==0) return null;
+        n=decodeURIComponent(u.pathname.slice(prefix.length));
+      }catch(e){ return null; }
+      if(!safeName(n)) return null;
+    }
+    // 丢弃任务 URL 上的查询参数，不把 Key 或签名拼进链接。
+    return {name:n,url:new URL(c.base+'/v1/media/'+encodeURIComponent(n)).href};
+  }
+  function mediaName(t){
+    var n=filename(t); if(n||isImage) return n;
+    try{ var old=legacyMedia(t,{base:base()}); return old?old.name:''; }catch(e){ return ''; }
+  }
+  function contentSignature(t){ return JSON.stringify([t.id,t.updated_at||'',filename(t),videoUrl(t),output(t).bytes||0]); }
+  function releaseVideoContent(){
+    ++contentVersion;
+    if(!videoContent) return;
+    if(videoContent.controller) videoContent.controller.abort();
+    if(videoContent.url) URL.revokeObjectURL(videoContent.url);
+    videoContent=null;
+  }
+  function contentCurrent(s){
+    return videoContent===s && s.version===contentVersion && current(s.config) && activeTask &&
+      lastTaskId===s.id && succeeded(activeTask) && contentSignature(activeTask)===s.signature;
+  }
+  function videoState(t){
+    var signature=contentSignature(t);
+    if(!videoContent||videoContent.signature!==signature){
+      releaseVideoContent();
+      videoContent={id:t.id,signature:signature,task:t,config:config(),version:contentVersion,status:'idle',controller:null,url:'',error:''};
+    }
+    return videoContent;
+  }
+  function paintVideoContent(s){
+    if(!contentCurrent(s)) return;
+    var loading=s.status==='loading', ready=!!s.url, player=$('videoPlayer');
+    $('btnLoadVideo').style.display=ready?'none':'';
+    $('btnLoadVideo').disabled=loading||submitting||mutating;
+    $('btnLoadVideo').textContent=s.status==='error'?'重试加载视频':'加载视频（播放 / 下载）';
+    $('btnCancelVideo').style.display=loading?'':'none';
+    $('videoLoadStatus').textContent=loading?'正在鉴权加载视频…较大文件需要等待，加载完成后即可播放、打开或下载。':ready?'视频已加载；播放、打开和下载复用此本地副本，切换任务或连接后释放。':s.error||'点击加载后才获取视频文件；不会再次提交生成。';
+    if(ready){
+      if(player.getAttribute('src')!==s.url) player.src=s.url;
+      player.hidden=false; player.style.display='';
+      $('openLink').href=s.url; $('dlLink').href=s.url;
+      $('dlLink').download=mediaName(s.task)||'muse-video.mp4';
+    }else{
+      player.pause(); player.removeAttribute('src'); player.load(); player.hidden=true;
+      $('openLink').removeAttribute('href'); $('dlLink').removeAttribute('href');
+    }
+    $('openLink').style.display=ready?'':'none'; $('dlLink').style.display=ready?'':'none';
+  }
+  function fetchVideoBlob(s,url){
+    if(!contentCurrent(s)) return Promise.reject(new Error('视频视图已变更'));
+    var h={}; if(s.config.key) h.Authorization='Bearer '+s.config.key;
+    return fetch(url,{headers:h,signal:s.controller.signal,cache:'no-store',credentials:'omit',redirect:'error'}).then(function(r){
+      if(!contentCurrent(s)) throw new Error('视频视图已变更');
+      if(!r.ok){ var e=new Error('HTTP '+r.status+'：视频加载失败'); e.status=r.status; throw e; }
+      if(r.url&&new URL(r.url).origin!==apiUrl(s.config).origin) throw new Error('视频地址跳转到其他站点，已停止加载');
+      var type=(r.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase();
+      if(type.indexOf('video/')!==0&&type!=='application/octet-stream') throw new Error('服务端未返回视频文件（'+(type||'未知类型')+'）');
+      return r.blob();
+    });
+  }
+  function loadVideoContent(){
+    if(isImage||submitting||mutating||!activeTask||!succeeded(activeTask)) return;
+    var s=videoState(activeTask);
+    if(s.url||s.status==='loading'){ paintVideoContent(s); return; }
+    s.controller=new AbortController(); s.status='loading'; s.error=''; paintVideoContent(s);
+    var url;
+    try{ apiUrl(s.config); url=s.config.base+'/v1/videos/'+encodeURIComponent(s.id)+'/content'; }
+    catch(e){ s.status='error'; s.error=e.message; s.controller=null; paintVideoContent(s); return; }
+    fetchVideoBlob(s,url).catch(function(e){
+      if(!contentCurrent(s)||[404,405,501].indexOf(e.status)<0) throw e;
+      var old=legacyMedia(s.task,s.config);
+      if(!old) throw e;
+      // 仅在旧路由可能不存在时兼容一次；401/403/5xx/网络失败绝不绕过。
+      return fetchVideoBlob(s,old.url);
+    }).then(function(blob){
+      if(!contentCurrent(s)) return;
+      if(!blob.size) throw new Error('服务端返回空视频文件');
+      s.url=URL.createObjectURL(blob); s.status='ready'; s.controller=null; paintVideoContent(s);
+    }).catch(function(e){
+      if(!contentCurrent(s)) return;
+      s.status='error'; s.controller=null;
+      s.error=e.status===401||e.status===403?'视频鉴权失败（HTTP '+e.status+'），请检查 API Key 后重试；不会自动重试或重新生成。':e.message+'。检查连接或文件是否仍存在，再点击重试；不会重新生成。';
+      paintVideoContent(s);
+    });
+  }
+  function fileExists(n){ return mediaRows.some(function(f){ return f.name===n; }); }
+  function fileInUse(n){ return taskRows.some(function(t){ return !finished(t) && mediaName(t)===n; }); }
+  function rememberTask(t){ lsSet(recentKey(config()),String(t.id)); }
+  function updateRow(t){
+    var at=taskRows.findIndex(function(row){ return row.id===t.id; });
+    if(at>=0) taskRows[at]=t; else taskRows.unshift(t);
+    renderHistory();
+  }
+  function button(parent,label,cls,action,disabled){
+    var b=document.createElement('button'); b.type='button'; b.className=cls; b.textContent=label;
+    b.disabled=!!disabled; b.onclick=action; parent.appendChild(b); return b;
+  }
+  function link(parent,label,url){
+    var a=document.createElement('a'); a.textContent=label; a.href=absUrl(url); a.target='_blank'; a.rel='noopener'; parent.appendChild(a);
+  }
+  function renderHistory(){
+    var box=$('historyList'); box.textContent='';
+    taskRows.forEach(function(t){
+      var d=document.createElement('article'); d.className='history-item'+(t.id===lastTaskId?' selected':''); d.dataset.taskId=t.id;
+      var head=document.createElement('div'); head.textContent=statusText(t)+' · '+progress(t)+'% · '+t.id; d.appendChild(head);
+      var date=document.createElement('div'); date.className='hint';
+      date.textContent=t.created_at?new Date(Number(t.created_at)*1000).toLocaleString('zh-CN'):''; d.appendChild(date);
+      if(t.prompt){ var details=document.createElement('details'), summary=document.createElement('summary'), p=document.createElement('div');
+        summary.textContent='提示词'; p.className='prompt-text'; p.textContent=t.prompt; details.appendChild(summary); details.appendChild(p); d.appendChild(details); }
+      if(t.error){ var err=document.createElement('div'); err.className='error-text'; err.textContent=String(t.error).slice(0,600); d.appendChild(err); }
+      var n=mediaName(t), missing=n&&mediaLoaded&&!fileExists(n);
+      if(missing){ var msg=document.createElement('div'); msg.className='hint'; msg.textContent='生成文件已不存在，历史记录仍保留。'; d.appendChild(msg); }
+      var bar=document.createElement('div'); bar.className='bar';
+      button(bar,finished(t)?'查看结果':'查看进度','btn-ghost view-task',function(){ if(!submitting) followTask(t,config()); },submitting||mutating);
+      if(succeeded(t)&&!missing){
+        if(isImage&&videoUrl(t)) link(bar,'打开图片',videoUrl(t));
+        if(!isImage) button(bar,'播放 / 下载视频','btn-ghost load-video',function(){
+          followTask(t,config()); loadVideoContent(); $('resultCard').scrollIntoView({block:'nearest'});
+        },submitting||mutating);
+      }
+      button(bar,'仅删记录','btn-danger delete-record',function(){ deleteRecord(t); },!finished(t)||submitting||mutating);
+      if(n&&!missing){
+        var inUse=fileInUse(n), fileDelete=button(bar,inUse?'生成中，暂不可删':'删除生成文件','btn-danger delete-file',function(){ deleteFile(n); },!mediaLoaded||missing||inUse||mutating||submitting);
+        if(inUse){ fileDelete.title='该文件属于尚未结束的生成任务，任务结束后才能删除。'; fileDelete.setAttribute('aria-label','生成中，暂不可删：任务结束后才能删除'); fileDelete.dataset.disabledReason='task-in-progress'; }
+      }
+      d.appendChild(bar); box.appendChild(d);
+    });
+    if(!taskRows.length) box.textContent='暂无'+kindLabel+'任务记录。';
+    $('filesList').textContent='';
+    mediaRows.forEach(function(f){
+      if(!safeName(f.name)) return;
+      var imageFile=/\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(f.name);
+      if(imageFile!==isImage) return;
+      var d=document.createElement('article'); d.className='history-item'; d.dataset.filename=f.name;
+      var label=document.createElement('div'); label.textContent=f.name+' · '+fmtSize(Number(f.bytes)||0); d.appendChild(label);
+      var bar=document.createElement('div'); bar.className='bar';
+      var known=!isImage&&(taskRows.find(function(t){ return succeeded(t)&&mediaName(t)===f.name; })||taskRows.find(function(t){ return mediaName(t)===f.name; }));
+      if(known) button(bar,succeeded(known)?'播放 / 下载视频':'任务尚无可用结果','btn-ghost load-video',function(){
+        followTask(known,config()); loadVideoContent(); $('resultCard').scrollIntoView({block:'nearest'});
+      },!succeeded(known)||submitting||mutating);
+      else link(bar,'打开 / 下载','/v1/media/'+encodeURIComponent(f.name));
+      var inUse=fileInUse(f.name), fileDelete=button(bar,inUse?'生成中，暂不可删':'删除此文件','btn-danger delete-file',function(){ deleteFile(f.name); },inUse||mutating||submitting);
+      if(inUse){ fileDelete.title='该文件属于尚未结束的生成任务，任务结束后才能删除。'; fileDelete.setAttribute('aria-label','生成中，暂不可删：任务结束后才能删除'); fileDelete.dataset.disabledReason='task-in-progress'; }
+      d.appendChild(bar); $('filesList').appendChild(d);
+    });
+    storageNote();
+  }
+  function loadHistory(recover){
+    var c=config(), serial=++historyVersion;
+    if(submitting||mutating) return Promise.resolve();
+    saveCfg(); $('btnHistory').disabled=true; $('btnMoreHistory').disabled=true;
+    $('historyStatus').textContent='正在读取服务端历史…'; $('historyMsg').textContent='';
+    var tasks=request(c,'/admin/tasks?limit='+historyLimit).then(function(j){
+      if(!current(c)||serial!==historyVersion) return;
+      if(!Array.isArray(j.tasks)) throw new Error('服务端历史格式不正确');
+      taskRows=j.tasks.filter(function(t){ return t && typeof t.id==='string' && (t.kind===kind||(!t.kind&&String(t.object||'').indexOf(kind)>=0)); });
+      $('historyStatus').textContent='已同步 '+taskRows.length+' 条'+kindLabel+'记录 · '+new Date().toLocaleTimeString('zh-CN');
+      $('btnMoreHistory').style.display=j.tasks.length>=historyLimit?'':'none';
+      renderHistory();
+      if(recover&&!activeTask&&!submitting){
+        var remembered=lsGet(recentKey(c));
+        var target=taskRows.find(function(t){ return !finished(t); }) || taskRows.find(function(t){ return t.id===remembered; });
+        if(!target&&remembered) target={id:remembered,status:'unknown'};
+        if(!target) target=taskRows[0];
+        if(target) followTask(target,c);
+      }
+    }).catch(function(e){
+      if(!current(c)||serial!==historyVersion) return;
+      $('historyStatus').textContent='历史暂不可用'; alertBox($('historyMsg'),'err',esc(e.message)+'。检查连接或 Key 后可重新刷新，不会重提生成。');
+      var remembered=lsGet(recentKey(c));
+      if(recover&&!activeTask&&!submitting&&remembered) followTask({id:remembered,status:'unknown'},c);
+    });
+    var files=request(c,'/admin/media').then(function(j){
+      if(!current(c)||serial!==historyVersion) return;
+      if(!Array.isArray(j.media)) throw new Error('服务端文件列表格式不正确');
+      mediaRows=j.media; mediaLoaded=true; $('filesStatus').textContent=mediaRows.length+' 个生成文件'; renderHistory();
+      if(activeTask&&succeeded(activeTask)) showResult(activeTask);
+    }).catch(function(e){
+      if(!current(c)||serial!==historyVersion) return;
+      mediaLoaded=false; $('filesStatus').textContent='文件列表未同步：'+e.message; renderHistory();
+    });
+    return Promise.all([tasks,files]).then(function(){ if(current(c)&&serial===historyVersion){ $('btnHistory').disabled=false; $('btnMoreHistory').disabled=false; } });
+  }
+  function followTask(t,c){
+    if(!current(c)||submitting||mutating) return;
+    var reuse=!isImage&&activeTask&&lastTaskId===t.id&&contentSignature(activeTask)===contentSignature(t);
+    stopPolling(); if(!reuse) clearResult();
+    activeTask=t; lastTaskId=t.id; startTime=Number(t.created_at)*1000||Date.now();
+    rememberTask(t); updateRow(t); paintTask(t);
+    $('btnResume').style.display='none'; $('btnCancel').style.display='';
+    poll(t.id,c,pollVersion);
+  }
+  function paintTask(t){
+    var pct=progress(t); $('progressBar').style.width=pct+'%';
+    $('statusLine').textContent='任务 '+t.id+' · '+statusText(t)+' · '+pct+'% · 已用 '+fmtDur(Math.max(0,Math.floor((Date.now()-startTime)/1000)));
+    setPill($('taskPill'),statusText(t),succeeded(t)?'on':(finished(t)?'off':''));
+    if(succeeded(t)) showResult(t);
+    else if(finished(t)){ clearResult(); alertBox($('backgroundNotice'),'err','任务已结束：'+esc(String(t.error||statusText(t))).slice(0,600)); }
+    else alertBox($('backgroundNotice'),'ok','已获得任务 ID，可以离开本页。重新打开后刷新历史即可恢复查询；盒子和服务必须保持运行，服务重启可能中断生成。');
+  }
+  function poll(id,c,version){
+    if(!current(c)||version!==pollVersion) return;
+    request(c,taskPath+'/'+encodeURIComponent(id)).then(function(j){
+      if(!current(c)||version!==pollVersion) return;
+      if(j.id&&j.id!==id) throw new Error('返回任务 ID 不一致');
+      if(!j.status) throw new Error('服务端未返回任务状态');
+      j.id=id; var wasFinished=activeTask&&finished(activeTask); activeTask=j;
+      if(j.created_at) startTime=Number(j.created_at)*1000;
+      updateRow(j); paintTask(j); log('状态='+status(j)+' 进度='+progress(j)+'%');
+      if(finished(j)){ stopPolling(); $('btnResume').style.display='none'; if(!wasFinished) loadHistory(false); return; }
+      pollTimer=setTimeout(function(){ poll(id,c,version); },3000);
+    }).catch(function(e){
+      if(!current(c)||version!==pollVersion) return;
+      if(e.status===404||e.status===401||e.status===403){
+        stopPolling(); $('btnResume').style.display=''; setPill($('taskPill'),'查询受阻','off');
+        $('statusLine').textContent='任务 '+id+' 查询失败：'+e.message+'。请检查连接/Key 或刷新历史；未重新提交。'; return;
+      }
+      $('statusLine').textContent='任务 '+id+' 查询暂时出错：'+e.message+'，3 秒后重试（不重新提交）…';
+      log('查询临时错误：'+e.message); pollTimer=setTimeout(function(){ poll(id,c,version); },3000);
+    });
+  }
+  function showResult(j){
+    var fn=mediaName(j), missing=fn&&mediaLoaded&&!fileExists(fn), url=videoUrl(j), full=url?absUrl(url):'';
+    $('resultCard').style.display=''; $('progressBar').style.width='100%';
+    var bytes=output(j).bytes||(isImage?output(j).size:0)||0;
+    alertBox($('successMsg'),missing?'info':'ok',missing?'任务已完成，但生成文件已不存在；此处保留历史记录。':'生成成功'+(bytes?' · '+fmtSize(bytes):'')+(fn?' · '+esc(fn):''));
+    if(!isImage&&!missing){
+      paintVideoContent(videoState(j));
+    }else if(isImage&&full&&!missing){
+      var player=$(isImage?'imagePlayer':'videoPlayer');
+      if(player.getAttribute('src')!==full) player.src=full;
+      player.hidden=false; player.style.display='';
+      $('openLink').href=full; $('dlLink').href=full; $('dlLink').download=fn||(isImage?'muse-image.png':'muse-video.mp4'); $('openLink').style.display=''; $('dlLink').style.display='';
+    }else{
+      releaseVideoContent();
+      if(isImage){ $('imagePlayer').removeAttribute('src'); $('imagePlayer').hidden=true; }
+      else { $('videoPlayer').pause(); $('videoPlayer').removeAttribute('src'); $('videoPlayer').load(); $('videoPlayer').hidden=true; $('btnLoadVideo').style.display='none'; $('btnCancelVideo').style.display='none'; $('videoLoadStatus').textContent=''; }
+      $('openLink').style.display='none'; $('dlLink').style.display='none'; $('openLink').removeAttribute('href'); $('dlLink').removeAttribute('href');
+      if(!missing) alertBox($('successMsg'),'info','任务完成，但没有可播放的 URL，请查看原始 JSON。');
+    }
+    $('rawJson').textContent=JSON.stringify(j,null,2);
+    alertBox($('backgroundNotice'),'ok','任务结果已保存在服务端，可从下方历史再次打开。');
+  }
+  $('btnSubmit').onclick=function(){
+    if(submitting||mutating) return;
+    var c=config(), payload;
+    saveCfg();
+    try{ payload=buildPayload(); }catch(e){ alertBox($('submitMsg'),'err',esc(e.message)); return; }
+    stopPolling(); ++historyVersion; activeTask=null; lastTaskId=null; submitting=true; clearResult();
+    $('btnSubmit').disabled=true; $('btnResume').style.display='none'; $('btnHistory').disabled=true;
+    $('submitMsg').textContent=''; $('logBox').textContent='提交中…（素材 '+totalCount()+' 个，提示词 '+payload.prompt.length+' 字）';
+    setPill($('taskPill'),'提交中…',''); $('statusLine').textContent='正在上传素材并提交任务…'; $('progressBar').style.width='3%';
+    alertBox($('backgroundNotice'),'info','请暂勿关闭页面。素材上传完成且收到任务 ID 后，才能离开。'); renderHistory();
+    request(c,taskPath,'POST',payload).then(function(j){
+      if(!current(c)) return;
+      var id=j.task_id||j.id; if(typeof id!=='string'||!id) throw new Error('返回中缺少任务 ID，受理结果未知');
+      submitting=false; $('btnSubmit').disabled=false; $('btnHistory').disabled=false;
+      j.id=id; j.prompt=payload.prompt; log('已受理：'+id); followTask(j,c); loadHistory(false);
+    }).catch(function(e){
+      if(!current(c)) return;
+      submitting=false; $('btnSubmit').disabled=false; $('btnHistory').disabled=false;
+      setPill($('taskPill'),'提交未确认','off'); $('statusLine').textContent='未能确认任务是否受理';
+      alertBox($('backgroundNotice'),'err',esc(e.message)+'。请先刷新历史检查是否已有任务，避免重复生成和重复消耗。'); log('提交未确认：'+e.message); renderHistory();
+    });
+  };
+  function deleteRecord(t){
+    if(submitting||mutating||!finished(t)) return;
+    var c=config();
+    if(!confirm('仅删除服务端这一条任务记录？\nAPI：'+c.base+'\n任务：'+t.id+'\n生成文件会保留。删除不可恢复，也会影响其他设备的历史。')) return;
+    if(lastTaskId===t.id) clearResult();
+    mutate(c,function(){
+      return request(c,taskPath+'/'+encodeURIComponent(t.id)).then(function(fresh){
+        if(!finished(fresh)) throw new Error('任务仍在运行，不能删除记录');
+        return request(c,'/admin/tasks/'+encodeURIComponent(t.id),'DELETE');
+      }).then(function(j){ if(j.deleted!==true) throw new Error('服务端未确认记录已删除');
+        if(!current(c)) return;
+        if(lastTaskId===t.id){ stopPolling(); activeTask=null; lastTaskId=null; clearResult(); $('btnResume').style.display='none'; $('statusLine').textContent='已删除当前任务记录，生成文件保留在文件列表。'; $('backgroundNotice').textContent=''; setPill($('taskPill'),'记录已删除',''); }
+        if(lsGet(recentKey(c))===t.id) lsSet(recentKey(c),'');
+        taskRows=taskRows.filter(function(row){ return row.id!==t.id; }); renderHistory();
+        return '已删除记录 '+t.id+'，生成文件保留。';
+      });
+    });
+  }
+  function deleteFile(name){
+    if(submitting||mutating||!mediaLoaded||!safeName(name)||!fileExists(name)||fileInUse(name)) return;
+    var c=config();
+    if(!confirm('永久删除盒子上的这个生成文件？\nAPI：'+c.base+'\n文件：'+name+'\n相关历史记录会保留但不能再播放此文件。不会删除手机原始素材或已下载副本。此操作不可恢复。')) return;
+    if(activeTask&&mediaName(activeTask)===name) clearResult();
+    mutate(c,function(){ return request(c,'/admin/media/'+encodeURIComponent(name),'DELETE').then(function(j){
+      if(j.deleted!==name) throw new Error('服务端未确认该文件已删除');
+      if(!current(c)) return;
+      mediaRows=mediaRows.filter(function(f){ return f.name!==name; });
+      if(activeTask&&mediaName(activeTask)===name) showResult(activeTask);
+      renderHistory(); return '已永久删除生成文件 '+name+'，相关历史记录保留。';
+    }); });
+  }
+  function mutate(c,operation){
+    mutating=true; ++historyVersion; $('btnHistory').disabled=true; renderHistory();
+    alertBox($('historyMsg'),'info','正在处理已确认的单项删除…');
+    operation().then(function(message){ if(current(c)) alertBox($('historyMsg'),'ok',esc(message)); })
+      .catch(function(e){ if(current(c)) alertBox($('historyMsg'),'err',esc(e.message)+'。结果未确认时请先刷新核对，不会自动重试删除。'); })
+      .finally(function(){ if(current(c)){ mutating=false; $('btnHistory').disabled=false; renderHistory(); if(activeTask&&succeeded(activeTask)) showResult(activeTask); } });
+  }
+  $('btnCancel').onclick=function(){
+    stopPolling(); $('btnResume').style.display=lastTaskId?'':'none';
+    setPill($('taskPill'),'查询已暂停',''); $('statusLine').textContent='已暂停查询任务 '+(lastTaskId||'')+'。服务端继续运行，点击“恢复查询”或重进页面即可查看。';
+  };
+  $('btnResume').onclick=function(){ if(activeTask) followTask(activeTask,config()); };
+  $('btnHistory').onclick=function(){ loadHistory(true); if(activeTask&&!submitting&&!mutating) followTask(activeTask,config()); };
+  $('btnMoreHistory').onclick=function(){ historyLimit+=100; loadHistory(false); };
+  window.addEventListener('beforeunload',function(e){ if(submitting){ e.preventDefault(); e.returnValue='任务仍在上传，请等待任务 ID。'; } });
+  window.addEventListener('pagehide',releaseVideoContent);
+  window.addEventListener('pageshow',function(e){ if(e.persisted&&activeTask&&succeeded(activeTask)) showResult(activeTask); });
+  if(!isImage){
+    $('btnLoadVideo').onclick=loadVideoContent;
+    $('btnCancelVideo').onclick=function(){ releaseVideoContent(); if(activeTask&&succeeded(activeTask)){ var s=videoState(activeTask); s.error='已取消本机视频加载；服务端任务和文件保留，可再次加载。'; paintVideoContent(s); } };
+  }
+  if(isImage) $('imagePlayer').onerror=function(){ if($('imagePlayer').getAttribute('src')) alertBox($('successMsg'),'info','任务已完成，图片预览加载失败。可打开原图，或检查连接后刷新历史。'); };
+  return {reset:connectionChanged,load:function(){ if(key()) loadHistory(true); },quiet:function(){ Array.prototype.forEach.call(document.querySelectorAll('#'+(isImage?'imageStudio':'videoStudio')+' audio, #'+(isImage?'imageStudio':'videoStudio')+' video'),function(el){ el.pause(); }); }};
+  }
+  var studios={video:createStudio('video',''),image:createStudio('image','image-')};
+  function switchStudio(mode){
+    ['video','image'].forEach(function(k){ var selected=k===mode; $(k+'Studio').hidden=!selected; $(k+'Tab').setAttribute('aria-selected',String(selected)); $(k+'Tab').tabIndex=selected?0:-1; if(!selected) studios[k].quiet(); });
+    studios[mode].load();
+  }
+  ['video','image'].forEach(function(k){ $(k+'Tab').onclick=function(){ switchStudio(k); }; $(k+'Tab').onkeydown=function(e){ if(['ArrowLeft','ArrowRight','Home','End'].indexOf(e.key)<0) return; e.preventDefault(); var next=e.key==='Home'?'video':e.key==='End'?'image':k==='video'?'image':'video'; switchStudio(next); $(next+'Tab').focus(); }; });
+  ['apiBase','apiKey'].forEach(function(id){ $(id).addEventListener('input',function(){ studios.video.reset(); studios.image.reset(); setPill($('connPill'),'未测试',''); }); $(id).addEventListener('change',function(){ saveCfg(); studios.video.reset(); studios.image.reset(); studios[$('imageStudio').hidden?'video':'image'].load(); }); });
+  storageNote(); studios.video.load();
+})();
+</script>
+</body>
+</html>

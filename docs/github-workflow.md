@@ -1,0 +1,36 @@
+# GitHub 工作方式（维护者 / AI Agent 必读）
+
+本 fork 的维护以 **GitHub + GitHub Actions 为主，本地为辅**。本地只用于浏览器/CDP、真实生成等必须在宿主上跑的验收；代码改动、测试、镜像构建优先在 GitHub 上完成。
+
+## 分支与发布物
+
+| 分支 / 标签 | 用途 |
+|---|---|
+| `main` | 默认分支，保留 fork 历史（含 2026-12-12 定制），与 `local/custom` 同源不同线 |
+| `local/custom` | 本地维护主线：v1.6.17 + 三组定制 + 移植记录 + CI 配置。功能提交都在这里 |
+| `local/base` | 纯上游基线 `3db24a1`，供 `tools/sync_upstream.sh --apply` 判断起点，**不要在上面写定制** |
+| `local-1.6.17-local.20261218.1` | 本轮发布 tag，构建从此 tag 出发并嵌入完整 `BUILD_SHA` |
+
+上游新增版本时：在 GitHub 上把 `czg86389-hub/muse2api` 作为 `origin` fetch，按 [LOCAL_CUSTOMIZATIONS.md](LOCAL_CUSTOMIZATIONS.md) 的「同步」一节处理冲突，参考 [docs/ports/2026-12-18.md](docs/ports/2026-12-18.md) 的逐处冲突解法；**不要在正在运行的部署目录上升级**。
+
+## GitHub Actions
+
+| 工作流 | 触发 | 作用 |
+|---|---|---|
+| `.github/workflows/ci.yml` | push 到 main/local/custom/local/base、PR、手动 | 安装依赖、跑 46 个离线测试脚本、检查定制一致性（`tools/check_consistency.py`）；浏览器/CDP 脚本因需 Chromium 在本地单独跑 |
+| `.github/workflows/build-image.yml` | 手动（可指定平台与 tag 后缀）；Dockerfile/requirements.lock/version.json 变化时 push | QEMU + Buildx 构建 ARM64/AMD64 镜像，推到 GHCR `ghcr.io/goodbanner/muse2api`，用 GHA 缓存加速，镜像 label 带完整 BUILD_SHA |
+
+镜像拉取（目标机仍需 docker login）：
+
+```bash
+echo "$GHCR_PAT" | docker login ghcr.io -u goodbanner --password-stdin
+docker pull ghcr.io/goodbanner/muse2api:1.6.17-local.20261218.1
+```
+
+部署时用原 compose project、原环境、`/mnt/media/muse2api-data:/app/data` 绑定，仅替换镜像；运行中的容器不受 GitHub 改动影响，回滚用 tag 对应镜像。
+
+## 仍然必须在本地做的事
+
+- 真实 Muse 登录/生成联调（需用户授权与账号凭据）。
+- Chromium/CDP 浏览器回归：`tests/test_reference_upload_browser.py`、`tests/test_composer_send_browser.py`、`tests/test_admin_layout.py`。
+- 目标机上的容器切换、数据卷与健康检查。

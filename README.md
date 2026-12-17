@@ -25,7 +25,7 @@
 - 当前本地版本见 [version.json](version.json)：`1.6.17-local.20261218.1`，上游基线 `3db24a118e619b203bf1b18a8fbe27ef19170325`。
 - **易漏点**：v1.6.17 新增的 chat 看图路径必须给 `_attach_images(refs, deadline=chat_deadline)`；上游测试断言中 legend 为三写法并列、时长文案为「视频总时长必须精确为 N 秒」，均已按本地定制修正，勿回退。
 - 上游发布新版本后：先 `git fetch origin main --tags`，再按 `LOCAL_CUSTOMIZATIONS.md` 的「同步」一节在候选目录操作；**不要在正在运行的部署目录上升级**。
-- 上述文档目前只在本机维护副本中，**尚未推送到 GitHub fork**；不要把 fork 误当成已同步状态。推送前需配置 fork remote 与凭据并补打 release tag。
+- 本维护分支已推送到 fork `goodbanner/muse2api`：常规工作走 `local/custom`（功能与文档），`local/base` 为纯上游基线；镜像由 GitHub Actions 构建发布到 GHCR。详见 [docs/github-workflow.md](docs/github-workflow.md)。
 
 ---
 

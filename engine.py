@@ -2159,7 +2159,8 @@ class MuseEngine:
         self.ensure_page(cookies, expires, account_id=account_id)
         self.reset_thread(for_chat=True)
         refs = list(reference_images or [])
-        upload = self._attach_images(refs) if refs else None
+        chat_deadline = time.monotonic() + timeout
+        upload = self._attach_images(refs, deadline=chat_deadline) if refs else None
         try:
             yield from self._chat_stream_turn(prompt, timeout, stop_event)
         finally:

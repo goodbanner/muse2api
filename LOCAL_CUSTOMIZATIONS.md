@@ -71,4 +71,4 @@ python tests/test_local_sync.py
 - 已同步至上游 v1.6.17（`3db24a1`），结果 HEAD `fb9da47`，version `1.6.17-local.20261218.1`。详细冲突处理、测试对齐与新增 chat-deadline 适配见 [docs/ports/2026-12-18.md](docs/ports/2026-12-18.md)，下次同步前先读它。
 - v1.6.17 新增 chat 看图路径须带 deadline：`_attach_images(refs, deadline=chat_deadline)`；上游若重排该调用点须重新核对。
 - 上游测试断言中 legend 为三写法并列、时长文案为「视频总时长必须精确为 N 秒」、chat attach 调用新增 deadline 关键字，已按本地定制修正，勿回退。
-- **接手待办**：`local/base` 仍停在 `ba547d04`（未随本轮前移到 `3db24a1`），本轮也未打 release tag、未推送 fork。下次 `sync_upstream.sh --apply` 前先按移植记录修正 local/base，否则会重复 rebase 上游历史。
+- **`local/base` 已前移到 `3db24a1`**（带旧值保护的 update-ref，已核对为 HEAD 祖先）。本轮未打 release tag、未推送 fork；推送前需配置 fork remote 与凭据并补打 tag。

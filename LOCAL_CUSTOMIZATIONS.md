@@ -66,3 +66,9 @@ python tests/test_local_sync.py
 ```
 
 浏览器脚本使用独立 profile 和随机 CDP 端口；测试不连接生产 CDP、不触发真实 Muse 生成。实际网页和真实多参考生成、Via 真机下载、镜像构建启动及画布渠道仍须各自验收。API content 鉴权要从前端 fetch 携带 Bearer 后转 Blob，不能直接生成带 Key 的裸链接。
+
+## 2026-12-18 同步补充（v1.6.17）
+- 已同步至上游 v1.6.17（`3db24a1`），结果 HEAD `fb9da47`，version `1.6.17-local.20261218.1`。详细冲突处理、测试对齐与新增 chat-deadline 适配见 [docs/ports/2026-12-18.md](docs/ports/2026-12-18.md)，下次同步前先读它。
+- v1.6.17 新增 chat 看图路径须带 deadline：`_attach_images(refs, deadline=chat_deadline)`；上游若重排该调用点须重新核对。
+- 上游测试断言中 legend 为三写法并列、时长文案为「视频总时长必须精确为 N 秒」、chat attach 调用新增 deadline 关键字，已按本地定制修正，勿回退。
+- **接手待办**：`local/base` 仍停在 `ba547d04`（未随本轮前移到 `3db24a1`），本轮也未打 release tag、未推送 fork。下次 `sync_upstream.sh --apply` 前先按移植记录修正 local/base，否则会重复 rebase 上游历史。

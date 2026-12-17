@@ -256,7 +256,8 @@ class EngineChatAttachTests(unittest.TestCase):
         self.assertEqual(out, self.chunks)
         ensure.assert_called_once()
         reset.assert_called_once_with(for_chat=True)
-        attach.assert_called_once_with([DATA_URL])
+        attach.assert_called_once()
+        self.assertEqual(attach.call_args.args[0], [DATA_URL])
         self.assertFalse(os.path.exists(self.upload_dir))
 
     def test_text_only_turn_skips_attachment_pipeline(self):

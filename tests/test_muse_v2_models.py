@@ -34,8 +34,8 @@ def main():
 
         # 2. duration 4–30 s
         assert [app.video_seconds(x) for x in (None, 0, 2, 4, 10, 25, 30, 45)] == [6, 6, 4, 4, 10, 25, 30, 30]
-        assert "时长严格为 25 秒" in app.build_video_prompt(V(prompt="x", duration=25, aspect_ratio="9:16"))
-        assert "时长严格为 30 秒" in app.build_video_prompt(V(prompt="x", duration=60))
+        assert "视频总时长必须精确为 25 秒" in app.build_video_prompt(V(prompt="x", duration=25, aspect_ratio="9:16"))
+        assert "视频总时长必须精确为 30 秒" in app.build_video_prompt(V(prompt="x", duration=60))
         print("PASS: duration clamps to 4–30 seconds")
 
         # 3. six aspect ratios

@@ -59,10 +59,11 @@ def main():
         # 4. official @Image1 / @Video1 / @Audio1 tags
         tags = app.build_video_prompt(V(prompt="@Image2 walks into @Image1", images=["a", "b"]), ["image", "image"])
         assert "[图1] / @图片1 / @Image1 是第 1 个附件（图片）" in tags and "[图2] / @图片2 / @Image2 是第 2 个附件（图片）" in tags
-        assert "各图片的用途以下面的描述为准" in tags
+        assert "各图片的用途严格以下面的用户描述为准" in tags
         mixed = app.build_video_prompt(V(prompt="x", images=["a"], videos=["v"], audios=["s"]),
                                        ["image", "video", "audio"])
-        assert "@Video1 是第 2 个附件（视频）" in mixed and "@Audio1 是第 3 个附件（音频）" in mixed
+        assert "[视频1] / @视频1 / @Video1 是第 2 个附件（视频）" in mixed
+        assert "[音频1] / @音频1 / @Audio1 是第 3 个附件（音频）" in mixed
         print("PASS: @Image/@Video/@Audio tags and legend")
 
         # 5. video_mode

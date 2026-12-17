@@ -3,6 +3,7 @@
   "updated_at": "2026-12-18",
   "upstream_version": "1.6.17",
   "upstream_commit": "3db24a118e619b203bf1b18a8fbe27ef19170325",
+  "synced_commit": "3db24a118e619b203bf1b18a8fbe27ef19170325",
   "repo": "https://github.com/czg86389-hub/muse2api",
   "highlights": [
     "本地维护版：基线同步至上游 v1.6.17（3db24a1），保留参考标记/中文别名、图片用途由提示词决定与精确请求时长文案，融合逐份上传身份/就绪确认及一次有界重传；时长仍由上游决定，非硬保证。ARM64 固定基础镜像摘要与依赖 hash 锁定，MUSE2API_MANAGED_DEPLOYMENT=1。",

@@ -17,7 +17,7 @@
 
 | 工作流 | 触发 | 作用 |
 |---|---|---|
-| `.github/workflows/ci.yml` | push 到 main/local/custom/local/base、PR、手动 | 安装 requirements.txt 依赖、逐个 `timeout 60s python <script>` 跑离线回归脚本、检查定制一致性（`tools/check_consistency.py`）。**测试是模块级执行的独立脚本（无 `def test_`），不能用 `pytest tests/` 收集**——会把浏览器脚本一起 import 执行并卡死；浏览器/CDP 与需参数的脚本在本地单独跑 |
+| `.github/workflows/ci.yml` | push 到 main/local/custom/local/base、PR、手动 | 安装 requirements.txt 依赖、逐个 `timeout 60s python <script>` 跑离线回归脚本、检查定制一致性（`tools/check_consistency.py`）。**测试是模块级执行的独立脚本（无 `def test_`），不能用 `pytest tests/` 收集**——会把浏览器脚本一起 import 执行并卡死。CI 先 `apt install ffmpeg`（`test_media_thumbnails` 需要生成测试视频，已在运行容器实测 PASS），再逐个 `timeout 60s python <script>` 跑。browser/CDP、需 argv 参数、需扩展 fixture 的脚本排除；`test_account_proxy_routing` 也排除——它在生产固定依赖环境下用 faulthandler 确认卡在 `app.py` 重试 lease（app.py:251/1500/1560），是 fork 测试与 v1.6.17 账号重试逻辑的既有不匹配（未授权改生产重试行为），本地单独验收。 |
 | `.github/workflows/build-image.yml` | 手动（可指定平台与 tag 后缀）；Dockerfile/requirements.lock/version.json 变化时 push | QEMU + Buildx 构建 ARM64/AMD64 镜像，推到 GHCR `ghcr.io/goodbanner/muse2api`，用 GHA 缓存加速，镜像 label 带完整 BUILD_SHA |
 
 镜像拉取（目标机仍需 docker login）：

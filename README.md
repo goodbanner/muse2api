@@ -12,6 +12,23 @@
 
 ---
 
+## 🛠️ 本地维护分支与上游同步指引（维护者 / AI Agent 必读）
+
+> 本工作副本含本地定制（中文 `@图片N` 别名、图片用途由提示词决定、精确时长文案、参考素材逐份身份确认）。**改动、同步上游或构建镜像前先读完下面三个文件**，它们记录了定制内容、冲突解法与易漏陷阱。
+
+1. [LOCAL_CUSTOMIZATIONS.md](LOCAL_CUSTOMIZATIONS.md) — 分支职责（`local/base` / `local/custom`）、上传不变量、构建与回滚、验证边界。
+2. [docs/ports/2026-12-18.md](docs/ports/2026-12-18.md) — 最近一次同步（v1.6.17）的完整记录：基线、rebase 序列、逐处冲突解法、17 组测试、部署过程与未闭合事项。**下次同步上游时最重要的参考**。
+3. [tools/sync_upstream.sh](tools/sync_upstream.sh) — 同步助手（`--check` / `--apply <40位上游SHA>`），只在独立候选目录运行，不碰生产容器。
+
+**给 AI agent 的快速提示**（可 grep 关键词：`同步` / `sync` / `本地定制` / `local/custom` / `docs/ports`）：
+
+- 当前本地版本见 [version.json](version.json)：`1.6.17-local.20261218.1`，上游基线 `3db24a118e619b203bf1b18a8fbe27ef19170325`。
+- **易漏点**：v1.6.17 新增的 chat 看图路径必须给 `_attach_images(refs, deadline=chat_deadline)`；上游测试断言中 legend 为三写法并列、时长文案为「视频总时长必须精确为 N 秒」，均已按本地定制修正，勿回退。
+- 上游发布新版本后：先 `git fetch origin main --tags`，再按 `LOCAL_CUSTOMIZATIONS.md` 的「同步」一节在候选目录操作；**不要在正在运行的部署目录上升级**。
+- 上述文档目前只在本机维护副本中，**尚未推送到 GitHub fork**；不要把 fork 误当成已同步状态。推送前需配置 fork remote 与凭据并补打 release tag。
+
+---
+
 ## 🎬 推荐：COOL AI — 电商 AI 视频与图片一站式创作
 
 上传一张商品图，就能做出口播带货视频、剧情带货短剧和整套电商详情页。

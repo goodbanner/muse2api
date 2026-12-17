@@ -58,7 +58,7 @@ def main():
 
         # 4. official @Image1 / @Video1 / @Audio1 tags
         tags = app.build_video_prompt(V(prompt="@Image2 walks into @Image1", images=["a", "b"]), ["image", "image"])
-        assert "[图1] / @Image1 是第 1 个附件（图片）" in tags and "[图2] / @Image2 是第 2 个附件（图片）" in tags
+        assert "[图1] / @图片1 / @Image1 是第 1 个附件（图片）" in tags and "[图2] / @图片2 / @Image2 是第 2 个附件（图片）" in tags
         assert "各图片的用途以下面的描述为准" in tags
         mixed = app.build_video_prompt(V(prompt="x", images=["a"], videos=["v"], audios=["s"]),
                                        ["image", "video", "audio"])

@@ -12,7 +12,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,14 +20,20 @@ jobs:
           python-version: '3.11'
           cache: pip
       - name: Install dependencies
-        run: python -m pip install -r requirements.txt pytest
-      - name: Offline unit tests
-        # Chromium/CDP scripts need a browser; they are maintained and run locally.
+        run: python -m pip install -r requirements.txt
+      - name: Offline regression scripts
+        # These tests are standalone scripts with module-level main();
+        # run them directly, each with its own timeout. Browser/CDP scripts
+        # need Chromium and are verified locally, not in CI.
         run: |
-          python -m pytest tests/ -q \
-            --ignore=tests/test_admin_layout.py \
-            --ignore=tests/test_composer_send_browser.py \
-            --ignore=tests/test_proxy_status_receipt.py \
-            --ignore=tests/test_reference_upload_browser.py
-      - name: Local customization consistency check
-        run: python tools/check_consistency.py
+          set -u
+          status=0
+          for f in $(ls tests/test_*.py | sort); do
+            case "$f" in
+              tests/test_admin_layout.py|tests/test_composer_send_browser.py|tests/test_proxy_status_receipt.py|tests/test_reference_upload_browser.py|tests/test_extension_upgrade_notice.py|tests/test_vm_wait.py) continue ;;
+            esac
+            echo "=== $f ==="
+            timeout 60s python "$f" || { echo "FAILED: $f"; status=1; }
+          done
+          python tools/check_consistency.py || status=1
+          exit "$status"

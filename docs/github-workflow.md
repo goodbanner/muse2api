@@ -17,7 +17,7 @@
 
 | 工作流 | 触发 | 作用 |
 |---|---|---|
-| `.github/workflows/ci.yml` | push 到 main/local/custom/local/base、PR、手动 | 安装依赖、跑 46 个离线测试脚本、检查定制一致性（`tools/check_consistency.py`）；浏览器/CDP 脚本因需 Chromium 在本地单独跑 |
+| `.github/workflows/ci.yml` | push 到 main/local/custom/local/base、PR、手动 | 安装 requirements.txt 依赖、逐个 `timeout 60s python <script>` 跑离线回归脚本、检查定制一致性（`tools/check_consistency.py`）。**测试是模块级执行的独立脚本（无 `def test_`），不能用 `pytest tests/` 收集**——会把浏览器脚本一起 import 执行并卡死；浏览器/CDP 与需参数的脚本在本地单独跑 |
 | `.github/workflows/build-image.yml` | 手动（可指定平台与 tag 后缀）；Dockerfile/requirements.lock/version.json 变化时 push | QEMU + Buildx 构建 ARM64/AMD64 镜像，推到 GHCR `ghcr.io/goodbanner/muse2api`，用 GHA 缓存加速，镜像 label 带完整 BUILD_SHA |
 
 镜像拉取（目标机仍需 docker login）：
